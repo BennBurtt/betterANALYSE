@@ -774,7 +774,7 @@
     $('cmin').hidden = !hold || !total; $('cmin').style.left = ((cMin.v + 1) / 2 * 100) + '%';
     $('cmin').title = 'Lowest ' + (cMin.v >= 0 ? '+' : '−') + Math.abs(cMin.v).toFixed(2);
     const al = total > 0 && corrEnergy() && c < ca, sfs = document.querySelector('section.sf');
-    sfs.classList.toggle('alert', al); sfs.classList.toggle('flash', al && $('sfcf').checked); $('phAl').hidden = !al;
+    sfs.classList.toggle('alert', al); sfs.classList.toggle('flash', al && $('sfcf').checked);
     const BR = 12, b = Math.max(-BR, Math.min(BR, corr.balance));
     $('bv').textContent = Math.abs(corr.balance) < 0.05 ? '0.0 dB' : (corr.balance < 0 ? 'L ' : 'R ') + fr(Math.abs(corr.balance)) + ' dB';
     $('bm').style.left = ((b + BR) / (2 * BR) * 100) + '%';

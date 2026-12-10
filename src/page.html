@@ -223,7 +223,6 @@ main:not(.lay) .ehead{cursor:default}
   .mv{text-align:right;white-space:nowrap}
   .track .thr{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--warn);opacity:.7}.track .thr.al{background:var(--anti)}
   .track i.mn{background:var(--anti);width:2px;margin-left:-1px;top:-2px;bottom:-2px;opacity:.9;transition:none}
-  .phal{font:700 12px "Barlow Semi Condensed",sans-serif;color:#fff;background:var(--anti);border-radius:4px;padding:1px 6px;vertical-align:2px}
   section.sf.alert .track.corr{box-shadow:0 0 0 2px var(--anti)}
   section.sf.alert.flash .track.corr{animation:phflash .5s steps(2) infinite}
   @keyframes phflash{50%{box-shadow:0 0 0 2px transparent}}
@@ -247,7 +246,7 @@ main:not(.lay) .ehead{cursor:default}
 
   <section class="pan sf" data-id="sf" data-name="Sound field">
     <div class="ph">
-      <h2>Sound field <span id="vg" class="fps num"></span> <span id="phAl" class="phal" hidden>Phase</span></h2>
+      <h2>Sound field <span id="vg" class="fps num"></span></h2>
       <div class="ctl">
         <label class="sel">View <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
         <label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label>
