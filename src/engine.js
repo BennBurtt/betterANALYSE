@@ -106,25 +106,29 @@ var ENG = (function () {
   };
 
   /* ---------- Loudness : momentané 400 ms, court terme 3 s, intégré à double porte, LRA ---------- */
-  function Loudness(fs) {
-    this.fs = fs; this.sub = Math.round(fs / 10);
+  // weights: BS.1770 channel weight per measured channel (1.0 for L/R/C, 1.41 for surrounds); LFE is never passed in
+  function Loudness(fs, weights) {
+    this.fs = fs; this.sub = Math.round(fs / 10); this.w = weights || [1, 1];
     var k = kWeighting(fs);
-    this.fL = [new Biquad(k[0]), new Biquad(k[1])]; this.fR = [new Biquad(k[0]), new Biquad(k[1])];
-    this.tpL = new TruePeak(); this.tpR = new TruePeak();
+    this.flt = this.w.map(function () { return [new Biquad(k[0]), new Biquad(k[1])]; });
+    this.tp = this.w.map(function () { return new TruePeak(); });
     this.reset();
   }
   Loudness.prototype.reset = function () {
     this.acc = 0; this.cnt = 0; this.subs = []; this.blocks = []; this.st = []; this.nSub = 0;
     this.M = -Infinity; this.S = -Infinity; this.I = -Infinity; this.LRA = 0; this.hist = [];
-    if (this.tpL) { this.tpL.max = this.tpR.max = this.tpL.smax = this.tpR.smax = 0; }
+    if (this.tp) this.tp.forEach(function (t) { t.max = t.smax = 0; });
   };
+  Loudness.prototype.truePeak = function () { var m = 0; this.tp.forEach(function (t) { if (t.max > m) m = t.max; }); return m; };
+  Loudness.prototype.samplePeak = function () { var m = 0; this.tp.forEach(function (t) { if (t.smax > m) m = t.smax; }); return m; };
   function lufs(z) { return z > 0 ? -0.691 + 10 * Math.log10(z) : -Infinity; }
-  Loudness.prototype.push = function (L, R) {
-    var n = L.length, fL = this.fL, fR = this.fR;
+  // chs: one Float32Array per measured channel, same length
+  Loudness.prototype.push = function (chs) {
+    var n = chs[0].length, m = chs.length, f = this.flt, w = this.w, tp = this.tp;
     for (var i = 0; i < n; i++) {
-      var l = fL[1].run(fL[0].run(L[i])), r = fR[1].run(fR[0].run(R[i]));
-      this.acc += l * l + r * r;
-      this.tpL.push(L[i]); this.tpR.push(R[i]);
+      var a = 0;
+      for (var c = 0; c < m; c++) { var x = chs[c][i], y = f[c][1].run(f[c][0].run(x)); a += w[c] * y * y; tp[c].push(x); }
+      this.acc += a;
       if (++this.cnt === this.sub) { this.subBlock(this.acc / this.sub); this.acc = 0; this.cnt = 0; }
     }
   };

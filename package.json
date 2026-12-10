@@ -6,10 +6,11 @@
   "main": "main.js",
   "private": true,
   "scripts": {
-    "start": "electron .",
+    "start": "npm run helper && electron .",
     "page": "python3 src/build.py",
-    "build": "electron-packager . betterANALYSE --platform=darwin --arch=arm64 --out=dist --overwrite --app-bundle-id=fr.benjaminmartin.betteranalyse --extend-info=build/Info.plist --ignore='^/(dist|src|build)$' && codesign --force --deep --sign - dist/betterANALYSE-darwin-arm64/betterANALYSE.app",
-    "install-app": "rm -rf /Applications/betterANALYSE.app && cp -R dist/betterANALYSE-darwin-arm64/betterANALYSE.app /Applications/"
+    "build": "npm run helper && electron-packager . betterANALYSE --platform=darwin --arch=arm64 --out=dist --overwrite --app-bundle-id=fr.benjaminmartin.betteranalyse --extend-info=build/Info.plist --extra-resource=build/bin/capture --ignore='^/(dist|src|build|native)$' && codesign --force --deep --sign - dist/betterANALYSE-darwin-arm64/betterANALYSE.app",
+    "install-app": "rm -rf /Applications/betterANALYSE.app && cp -R dist/betterANALYSE-darwin-arm64/betterANALYSE.app /Applications/",
+    "helper": "mkdir -p build/bin && swiftc -O -swift-version 5 native/capture.swift -o build/bin/capture"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

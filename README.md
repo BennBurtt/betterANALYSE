@@ -4,7 +4,7 @@ Analyseur stéréo pour le mixage : panorama par fréquence (vue « nebula »), 
 
 ## Compiler l'appli sur Mac (Apple Silicon)
 
-Il faut Node.js (une seule fois) : `brew install node`, ou l'installeur de https://nodejs.org.
+Il faut (une seule fois) Node.js (`brew install node`) et les outils de compilation d'Apple (`xcode-select --install`), qui servent à compiler le petit module natif lisant toutes les voies de la carte son (Chromium s'arrête à deux voies).
 
 ```sh
 git clone https://github.com/BennBurtt/betteranalyse.git
@@ -31,6 +31,14 @@ Tester sans compiler : `npm start`
 
 - `app/index.html` : l'appli complète (une seule page, s'ouvre aussi dans Chrome).
 - `src/` : les sources de cette page. `engine.js` (FFT, loudness, true peak), `ui.js` (affichage), `page.html` (mise en page). Après une modification : `npm run page` reconstruit `app/index.html`.
-- `main.js` : la fenêtre de l'appli (Electron).
+- `main.js` : la fenêtre de l'appli (Electron) ; `preload.js` : le pont vers le module natif.
+- `native/capture.swift` : module natif Core Audio, lit toutes les voies d'une entrée (jusqu'à 64), compilé par `npm run helper`.
+
+## Formats et sources des calculs
+
+- Formats 2.0 à 9.1.6, ordre ITU-R / SMPTE par défaut (ordre de sortie du renderer Dolby Atmos), Film / Pro Tools ou DTS.
+- Downmix L/R (panorama, sources « L/R downmix ») : Lo = L + 0,707·C + 0,707·Ls, Ro = R + 0,707·C + 0,707·Rs (ITU-R BS.775, Lo/Ro Dolby), LFE exclu ; les formats au-delà du 5.1 sont d'abord ramenés en 5.1.
+- Repli en 5.1 : Ls = Lss + Lrs, Rs = Rss + Rrs (downmix « standard » Dolby 7.1 → 5.1). Larges et hauteurs : approximation (−3 dB vers la voie de même côté), le renderer Dolby faisant un re-rendu spatial sans matrice publiée.
+- Loudness : BS.1770-4, L/R/C ×1,0, surrounds ×1,41, LFE exclu ; au-delà du 5.1, mesure (et true peak) sur le repli 5.1, comme la mesure Atmos sur re-rendu 5.1.
 
 Limite connue : le loudness intégré porte sur tout le programme. Netflix, Disney+ et Prime Video mesurent le dialogue seul (porte Dialogue Intelligence) ; pour une livraison, confirmer avec Insight 2 (cible Netflix) ou NUGEN VisLM.

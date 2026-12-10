@@ -53,8 +53,10 @@ input[type=range]{accent-color:var(--l);width:120px}
 <header class="bar">
   <h1>betterANALYSE</h1>
   <div class="grp">
-    <button id="live" class="btn pri" type="button">Start input</button>
-    <select id="dev" hidden aria-label="Audio input"></select>
+    <button id="live" class="btn pri" type="button" hidden>Start input</button>
+    <select id="dev" aria-label="Audio input device"></select>
+    <label class="sel">Format <select id="fmt"><option value="auto" selected>Auto</option><option>2.0</option><option>3.0</option><option>4.0</option><option>5.0</option><option>5.1</option><option>7.0</option><option>7.1</option><option>5.1.2</option><option>5.1.4</option><option>7.1.2</option><option>7.1.4</option><option>9.1.4</option><option>9.1.6</option></select></label>
+    <label class="sel">Order <select id="ord"><option value="itu" selected>ITU-R / SMPTE</option><option value="film">Film / Pro Tools</option><option value="dts">DTS</option></select></label>
   </div>
   <div class="grp">
     <label class="sel">FFT <select id="fftn"><option>4096</option><option selected>8192</option><option>16384</option></select></label>
@@ -63,12 +65,12 @@ input[type=range]{accent-color:var(--l);width:120px}
     <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
   </div>
 </header>
-<div id="layBar" class="laybar" hidden>
-  <span class="lt">Panels</span>
+<div id="layWin" class="floatwin" hidden>
+  <div class="fwh"><b>Layout</b><button id="layDone" class="btn sm" type="button">Done</button></div>
+  <p class="fwn">Drag a panel by its bar, resize it from the bottom-right corner.</p>
   <div id="layChips" class="chips"></div>
-  <span class="lh2">Drag a panel by its bar, resize it from the bottom-right corner.</span>
-  <button id="layReset" class="btn" type="button">Default layout</button>
-  <button id="layDone" class="btn pri" type="button">Done</button>
+  <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button><button class="btn sm" type="button" data-add="bc">Correlation</button></div>
+  <button id="layReset" class="btn sm" type="button">Default layout</button>
 </div>
 <div class="info">
   <p id="status">Waiting for audio input.</p>
@@ -76,6 +78,12 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 
 <style>
+.floatwin{position:fixed;z-index:50;width:300px;max-height:calc(100vh - 16px);overflow:auto;display:grid;gap:10px;align-content:start;background:#0d1219;border:1px solid #2f3e50;border-radius:8px;padding:10px 12px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.fwh{display:flex;justify-content:space-between;align-items:center;font:600 15px "Barlow Semi Condensed","Arial Narrow",sans-serif}
+.fwn{margin:0;font-size:13px;color:var(--dim)}
+.fwrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lsrc{margin:0;font-size:12.5px;color:var(--dim);line-height:1.35}
+.chips label .x{margin-left:4px;border:0;background:none;color:var(--dim);cursor:pointer;font-size:15px;padding:0 2px}
 main{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 body.drag main{outline:2px dashed var(--l);outline-offset:4px;border-radius:8px}
 .pan{background:var(--pan);border:1px solid var(--edge);border-radius:8px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
@@ -131,7 +139,7 @@ main:not(.lay) .ehead{cursor:default}
 <main>
   <section class="pan neb" data-id="neb" data-name="Panorama">
     <div class="ph">
-      <h2>Panorama</h2>
+      <h2>Panorama <span class="fps" title="ITU-R BS.775 / Dolby Lo/Ro downmix: Lo = L + 0.707·C + 0.707·Ls, Ro = R + 0.707·C + 0.707·Rs; LFE excluded. Formats above 5.1 are first folded to 5.1.">L/R downmix</span></h2>
       <div class="ctl">
         <label class="sel">Colour <select id="ncm"><option value="freq" selected>Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd">Power / dynamics</option><option value="duo">Duotone</option></select></label>
         <span id="duo" class="sel" hidden><input type="color" id="dtA" value="#ffd27a" aria-label="Particle start colour (max amplitude)"><input type="color" id="dtB" value="#1b3cff" aria-label="Particle end colour (min amplitude)"></span>
@@ -140,7 +148,7 @@ main:not(.lay) .ehead{cursor:default}
         <button id="nset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
     </div>
-    <div id="nsetp" class="nset" hidden>
+    <div id="nsetp" class="nset floatwin" hidden>
       <div class="nseth"><b>Panorama settings</b><button id="nsetx" class="btn sm" type="button" aria-label="Close settings">Close</button></div>
       <fieldset><legend>Range</legend>
         <label class="sel">Min freq <select id="fmin"><option value="20" selected>20 Hz</option><option value="30">30 Hz</option><option value="40">40 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option></select></label>
@@ -170,27 +178,7 @@ main:not(.lay) .ehead{cursor:default}
     <div class="fig"><canvas id="cNeb" role="img" aria-label="Frequency by stereo position"></canvas><canvas id="cNebO" class="ov" aria-hidden="true"></canvas></div>
   </section>
 
-  <section class="pan spec" data-id="spec" data-name="Spectrum">
-    <div class="ph">
-      <h2>Spectrum <span id="kA">L</span> <span id="kB">R</span></h2>
-      <div class="ctl">
-        <label class="sel">View <select id="smode"><option value="lr">L / R</option><option value="ms">M / S</option></select></label>
-        <label class="sel">Smoothing <select id="smooth"><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667" selected>1/6 oct</option><option value="0.3333">1/3 oct</option></select></label>
-        <label class="sel">Response <select id="resp"><option value="0.08">Fast</option><option value="0.25" selected>Medium</option><option value="0.8">Slow</option></select></label>
-        <label class="sel">Slope <select id="tilt"><option value="0">0 dB/oct</option><option value="3" selected>+3 dB/oct</option><option value="4.5">+4.5 dB/oct</option></select></label>
-        <label class="chk"><input type="checkbox" id="hold" checked>Peak hold</label>
-      </div>
-    </div>
-    <div class="fig"><canvas id="cSpec" role="img" aria-label="Spectrum"></canvas><canvas id="cSpecO" class="ov" aria-hidden="true"></canvas></div>
-  </section>
 
-  <section class="pan sg" data-id="sg" data-name="Spectrogram">
-    <div class="ph">
-      <h2>Spectrogram</h2>
-      <div class="ctl"><label class="sel">Channel <select id="sgch"><option value="m" selected>Mid</option><option value="s">Side</option><option value="l">L</option><option value="r">R</option></select></label></div>
-    </div>
-    <div class="fig"><canvas id="cSg" role="img" aria-label="Spectrogram"></canvas><canvas id="cSgO" class="ov" aria-hidden="true"></canvas></div>
-  </section>
 
   <style>
   .meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.2em;align-items:center;gap:10px;font-size:14px}
@@ -212,20 +200,19 @@ main:not(.lay) .ehead{cursor:default}
   .lgrid b{font:600 22px/1.15 "Barlow Semi Condensed","Arial Narrow",sans-serif;white-space:nowrap}
   .lgrid small{color:var(--dim);font-size:13px}
   </style>
-  <section class="pan vec" data-id="vec" data-name="Vectorscope">
+
+
+  <section class="pan sf" data-id="sf" data-name="Sound field">
     <div class="ph">
-      <h2>Vectorscope <span id="vg" class="fps num"></span></h2>
-      <div class="ctl"><label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label></div>
+      <h2>Sound field <span id="vg" class="fps num"></span></h2>
+      <div class="ctl">
+        <label class="sel">View <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
+        <label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label>
+      </div>
     </div>
-    <div class="fig"><canvas id="cVec" role="img" aria-label="Vectorscope M/S"></canvas><canvas id="cVecO" class="ov" aria-hidden="true"></canvas></div>
+    <div class="fig"><canvas id="cVec" role="img" aria-label="Sound field"></canvas><canvas id="cVecO" class="ov" aria-hidden="true"></canvas></div>
     <div class="meter"><span class="ml">Correlation</span><div class="track corr"><i id="cm"></i></div><span id="cv" class="num mv">+1.00</span></div>
     <div class="meter"><span class="ml">Balance</span><div class="track bal"><i id="bm"></i></div><span id="bv" class="num mv">0.0 dB</span></div>
-  </section>
-
-  <section class="pan bc" data-id="bc" data-name="Correlation per band">
-    <div class="ph"><h2>Correlation per 1/3 octave</h2></div>
-    <div class="fig"><canvas id="cBc" role="img" aria-label="Correlation per band"></canvas><canvas id="cBcO" class="ov" aria-hidden="true"></canvas></div>
-    <p class="leg"><span><i class="sw" style="background:var(--ok)"></i>0.3 to +1</span><span><i class="sw" style="background:var(--warn)"></i>0 to 0.3</span><span><i class="sw anti"></i>Out of phase</span><span><i class="sw" style="background:var(--grid)"></i>No signal</span></p>
   </section>
 
   <section class="pan loud" data-id="loud" data-name="Loudness">
@@ -235,6 +222,7 @@ main:not(.lay) .ehead{cursor:default}
     </div>
     <div class="lbig"><div><span class="lk">Integrated</span><b id="lI" class="num big">−∞</b><span class="lu">LUFS</span></div><p id="lD"></p></div>
     <p id="lN" class="lnote" hidden></p>
+    <p id="lSrc" class="lsrc"></p>
     <div class="lgrid">
       <div><span class="lk">Momentary</span><b id="lM" class="num">−∞</b><small>LUFS</small></div>
       <div><span class="lk">Short term</span><b id="lS" class="num">−∞</b><small>LUFS</small></div>
@@ -246,6 +234,41 @@ main:not(.lay) .ehead{cursor:default}
     <p class="leg">Short term (cyan), momentary (grey), last 60 s</p>
   </section>
 </main>
+<template id="t-spec">
+  <section class="pan spec">
+    <div class="ph">
+      <h2>Spectrum <span class="kA">L</span> <span class="kB">R</span></h2>
+      <div class="ctl">
+        <label class="sel">Source <select class="src"></select></label>
+        <label class="sel">View <select class="smode"><option value="lr">L / R</option><option value="ms">M / S</option></select></label>
+        <label class="sel">Smoothing <select class="smooth"><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667" selected>1/6 oct</option><option value="0.3333">1/3 oct</option></select></label>
+        <label class="sel">Response <select class="resp"><option value="0.08">Fast</option><option value="0.25" selected>Medium</option><option value="0.8">Slow</option></select></label>
+        <label class="sel">Slope <select class="tilt"><option value="0">0 dB/oct</option><option value="3" selected>+3 dB/oct</option><option value="4.5">+4.5 dB/oct</option></select></label>
+        <label class="chk"><input type="checkbox" class="hold" checked>Peak hold</label>
+      </div>
+    </div>
+    <div class="fig"><canvas class="dyn"></canvas><canvas class="ov" aria-hidden="true"></canvas></div>
+  </section>
+</template>
+<template id="t-sg">
+  <section class="pan sg">
+    <div class="ph">
+      <h2>Spectrogram</h2>
+      <div class="ctl">
+        <label class="sel">Source <select class="src"></select></label>
+        <label class="sel">Channel <select class="sgch"><option value="m" selected>Mid</option><option value="s">Side</option><option value="l">Left</option><option value="r">Right</option></select></label>
+      </div>
+    </div>
+    <div class="fig"><canvas class="dyn"></canvas><canvas class="ov" aria-hidden="true"></canvas></div>
+  </section>
+</template>
+<template id="t-bc">
+  <section class="pan bc">
+    <div class="ph"><h2>Correlation per 1/3 octave</h2><div class="ctl"><label class="sel">Source <select class="src"></select></label></div></div>
+    <div class="fig"><canvas class="dyn"></canvas><canvas class="ov" aria-hidden="true"></canvas></div>
+    <p class="leg"><span><i class="sw" style="background:var(--ok)"></i>0.3 to +1</span><span><i class="sw" style="background:var(--warn)"></i>0 to 0.3</span><span><i class="sw anti"></i>Out of phase</span><span><i class="sw" style="background:var(--grid)"></i>No signal</span></p>
+  </section>
+</template>
 
 
 <script>
