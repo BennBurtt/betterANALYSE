@@ -1,10 +1,13 @@
 # Builds ibetterANALYSE on GitHub (macOS runner): Apple Silicon, Intel and Universal apps, zipped.
-# Run it from the Actions tab (Run workflow), or push a tag like v1.1.0 to also publish a Release with the zips.
+# Run it from the Actions tab (Run workflow). Publishing a Release on GitHub (or pushing a v* tag) also builds
+# the apps and attaches the three zips to that Release.
 name: Build macOS apps
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
