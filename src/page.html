@@ -92,6 +92,12 @@ body.drag main{outline:2px dashed var(--l);outline-offset:4px;border-radius:8px}
 .sw.dens{background:linear-gradient(90deg,#10224e,#1268a8,#38c4cc,#e8dc84,#fffff6)}
 .sw.anti{background:var(--anti)}
 .sw.line{height:2px;background:#fff}
+.nset{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;background:#0d1219;border:1px solid var(--edge);border-radius:6px;padding:8px 10px}
+.nset fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.nset legend{font:600 13px "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--ink);padding:0;margin-bottom:2px}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+.btn.sm[aria-pressed=true]{background:var(--l);color:#05131b;border-color:var(--l)}
+input[type=color]{width:34px;height:30px;padding:0;border:1px solid #2a3542;border-radius:6px;background:none}
 #kA{color:var(--l)}#kB{color:var(--r)}
 .fps{font:500 13px Barlow,sans-serif;color:var(--dim);margin-left:6px;cursor:help}
 /* disposition libre : grille de 24 colonnes, pas vertical de 10 px */
@@ -126,18 +132,36 @@ main:not(.lay) .ehead{cursor:default}
     <div class="ph">
       <h2>Panorama</h2>
       <div class="ctl">
-        <label class="sel">Colour <select id="ncol"><option value="f" selected>Frequency</option><option value="h">Heat</option><option value="p">Phase</option><option value="m">Mono</option></select></label>
-        <label class="sel">Show <select id="nshow"><option value="both" selected>Cloud + points</option><option value="cloud">Cloud</option><option value="points">Points</option></select></label>
-        <label class="sel">Range <select id="nrange"><option value="20-20000" selected>20 Hz–20 kHz</option><option value="20-2000">20 Hz–2 kHz</option><option value="20-500">20–500 Hz</option><option value="20-200">20–200 Hz</option><option value="200-20000">200 Hz–20 kHz</option></select></label>
-        <label class="sel">Pan scale <select id="nscale"><option value="lin" selected>Linear</option><option value="zoom">Centre zoom</option></select></label>
-        <label class="sel">Persistence <input type="range" id="pers" min="0" max="100" value="62"><span id="persv" class="num"></span></label>
-        <label class="sel">Brightness <input type="range" id="nbright" min="-24" max="24" value="0"></label>
-        <label class="sel">Floor <select id="floor"><option value="-72">−72 dB</option><option value="-84">−84 dB</option><option value="-96" selected>−96 dB</option><option value="-108">−108 dB</option></select></label>
-        <label class="sel">Glow <select id="nglow"><option value="0">Off</option><option value="0.5">Low</option><option value="1" selected>Medium</option><option value="1.6">High</option></select></label>
-        <label class="sel">Point size <select id="npsz"><option value="0.6">Small</option><option value="1" selected>Medium</option><option value="1.6">Large</option></select></label>
-        <label class="chk"><input type="checkbox" id="cent">Centre of gravity</label>
-        <label class="chk"><input type="checkbox" id="ngrid" checked>Grid</label>
+        <label class="sel">Colour <select id="ncm"><option value="freq" selected>Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd">Power / dynamics</option><option value="duo">Duotone</option></select></label>
+        <span id="duo" class="sel" hidden><input type="color" id="dtA" value="#ffd27a" aria-label="Particle start colour (max amplitude)"><input type="color" id="dtB" value="#1b3cff" aria-label="Particle end colour (min amplitude)"></span>
+        <label class="sel">Focus <select id="focus"><option value="6">±6 dB</option><option value="12">±12 dB</option><option value="18" selected>±18 dB</option><option value="24">±24 dB</option><option value="30">±30 dB</option></select></label>
+        <button id="nset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
+    </div>
+    <div id="nsetp" class="nset" hidden>
+      <fieldset><legend>Range</legend>
+        <label class="sel">Min freq <select id="fmin"><option value="20" selected>20 Hz</option><option value="30">30 Hz</option><option value="40">40 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option></select></label>
+        <label class="sel">Max freq <select id="fmax"><option value="200">200 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="2000">2 kHz</option><option value="5000">5 kHz</option><option value="10000">10 kHz</option><option value="20000" selected>20 kHz</option></select></label>
+      </fieldset>
+      <fieldset><legend>Scale</legend>
+        <label class="chk"><input type="checkbox" id="autos" checked>AutoScale</label>
+        <label class="chk"><input type="checkbox" id="autor" checked>AutoScale release</label>
+        <label class="sel">Linear blend range <input type="range" id="lblend" min="0" max="60" value="4"></label>
+        <label class="chk"><input type="checkbox" id="logb" checked>Log blending</label>
+        <label class="sel">Dynamic range <select id="ndr"><option value="30">30 dB</option><option value="42">42 dB</option><option value="54" selected>54 dB</option><option value="66">66 dB</option></select></label>
+      </fieldset>
+      <fieldset><legend>Display</legend>
+        <label class="sel">Passes <select id="passes"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+        <label class="sel">Fading <input type="range" id="fading" min="1" max="80" value="32"></label>
+        <label class="sel">Size factor <input type="range" id="psize" min="0.5" max="4" step="0.1" value="2"></label>
+        <label class="sel">Blur kernel <select id="blurk"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="8">8</option></select></label>
+        <label class="chk"><input type="checkbox" id="pscale" checked>Particle scaling</label>
+      </fieldset>
+      <fieldset><legend>Scale display</legend>
+        <label class="chk"><input type="checkbox" id="wgrid" checked>Width grid</label>
+        <label class="chk"><input type="checkbox" id="fgrid" checked>Frequency grid</label>
+        <label class="chk"><input type="checkbox" id="flab" checked>Frequency labels</label>
+      </fieldset>
     </div>
     <div class="fig"><canvas id="cNeb" role="img" aria-label="Frequency by stereo position"></canvas><canvas id="cNebO" class="ov" aria-hidden="true"></canvas></div>
   </section>

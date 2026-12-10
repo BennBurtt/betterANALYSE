@@ -92,6 +92,12 @@ body.drag main{outline:2px dashed var(--l);outline-offset:4px;border-radius:8px}
 .sw.dens{background:linear-gradient(90deg,#10224e,#1268a8,#38c4cc,#e8dc84,#fffff6)}
 .sw.anti{background:var(--anti)}
 .sw.line{height:2px;background:#fff}
+.nset{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;background:#0d1219;border:1px solid var(--edge);border-radius:6px;padding:8px 10px}
+.nset fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.nset legend{font:600 13px "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--ink);padding:0;margin-bottom:2px}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+.btn.sm[aria-pressed=true]{background:var(--l);color:#05131b;border-color:var(--l)}
+input[type=color]{width:34px;height:30px;padding:0;border:1px solid #2a3542;border-radius:6px;background:none}
 #kA{color:var(--l)}#kB{color:var(--r)}
 .fps{font:500 13px Barlow,sans-serif;color:var(--dim);margin-left:6px;cursor:help}
 /* disposition libre : grille de 24 colonnes, pas vertical de 10 px */
@@ -126,18 +132,36 @@ main:not(.lay) .ehead{cursor:default}
     <div class="ph">
       <h2>Panorama</h2>
       <div class="ctl">
-        <label class="sel">Colour <select id="ncol"><option value="f" selected>Frequency</option><option value="h">Heat</option><option value="p">Phase</option><option value="m">Mono</option></select></label>
-        <label class="sel">Show <select id="nshow"><option value="both" selected>Cloud + points</option><option value="cloud">Cloud</option><option value="points">Points</option></select></label>
-        <label class="sel">Range <select id="nrange"><option value="20-20000" selected>20 Hz–20 kHz</option><option value="20-2000">20 Hz–2 kHz</option><option value="20-500">20–500 Hz</option><option value="20-200">20–200 Hz</option><option value="200-20000">200 Hz–20 kHz</option></select></label>
-        <label class="sel">Pan scale <select id="nscale"><option value="lin" selected>Linear</option><option value="zoom">Centre zoom</option></select></label>
-        <label class="sel">Persistence <input type="range" id="pers" min="0" max="100" value="62"><span id="persv" class="num"></span></label>
-        <label class="sel">Brightness <input type="range" id="nbright" min="-24" max="24" value="0"></label>
-        <label class="sel">Floor <select id="floor"><option value="-72">−72 dB</option><option value="-84">−84 dB</option><option value="-96" selected>−96 dB</option><option value="-108">−108 dB</option></select></label>
-        <label class="sel">Glow <select id="nglow"><option value="0">Off</option><option value="0.5">Low</option><option value="1" selected>Medium</option><option value="1.6">High</option></select></label>
-        <label class="sel">Point size <select id="npsz"><option value="0.6">Small</option><option value="1" selected>Medium</option><option value="1.6">Large</option></select></label>
-        <label class="chk"><input type="checkbox" id="cent">Centre of gravity</label>
-        <label class="chk"><input type="checkbox" id="ngrid" checked>Grid</label>
+        <label class="sel">Colour <select id="ncm"><option value="freq" selected>Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd">Power / dynamics</option><option value="duo">Duotone</option></select></label>
+        <span id="duo" class="sel" hidden><input type="color" id="dtA" value="#ffd27a" aria-label="Particle start colour (max amplitude)"><input type="color" id="dtB" value="#1b3cff" aria-label="Particle end colour (min amplitude)"></span>
+        <label class="sel">Focus <select id="focus"><option value="6">±6 dB</option><option value="12">±12 dB</option><option value="18" selected>±18 dB</option><option value="24">±24 dB</option><option value="30">±30 dB</option></select></label>
+        <button id="nset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
+    </div>
+    <div id="nsetp" class="nset" hidden>
+      <fieldset><legend>Range</legend>
+        <label class="sel">Min freq <select id="fmin"><option value="20" selected>20 Hz</option><option value="30">30 Hz</option><option value="40">40 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option></select></label>
+        <label class="sel">Max freq <select id="fmax"><option value="200">200 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="2000">2 kHz</option><option value="5000">5 kHz</option><option value="10000">10 kHz</option><option value="20000" selected>20 kHz</option></select></label>
+      </fieldset>
+      <fieldset><legend>Scale</legend>
+        <label class="chk"><input type="checkbox" id="autos" checked>AutoScale</label>
+        <label class="chk"><input type="checkbox" id="autor" checked>AutoScale release</label>
+        <label class="sel">Linear blend range <input type="range" id="lblend" min="0" max="60" value="4"></label>
+        <label class="chk"><input type="checkbox" id="logb" checked>Log blending</label>
+        <label class="sel">Dynamic range <select id="ndr"><option value="30">30 dB</option><option value="42">42 dB</option><option value="54" selected>54 dB</option><option value="66">66 dB</option></select></label>
+      </fieldset>
+      <fieldset><legend>Display</legend>
+        <label class="sel">Passes <select id="passes"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+        <label class="sel">Fading <input type="range" id="fading" min="1" max="80" value="32"></label>
+        <label class="sel">Size factor <input type="range" id="psize" min="0.5" max="4" step="0.1" value="2"></label>
+        <label class="sel">Blur kernel <select id="blurk"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="8">8</option></select></label>
+        <label class="chk"><input type="checkbox" id="pscale" checked>Particle scaling</label>
+      </fieldset>
+      <fieldset><legend>Scale display</legend>
+        <label class="chk"><input type="checkbox" id="wgrid" checked>Width grid</label>
+        <label class="chk"><input type="checkbox" id="fgrid" checked>Frequency grid</label>
+        <label class="chk"><input type="checkbox" id="flab" checked>Frequency labels</label>
+      </fieldset>
     </div>
     <div class="fig"><canvas id="cNeb" role="img" aria-label="Frequency by stereo position"></canvas><canvas id="cNebO" class="ov" aria-hidden="true"></canvas></div>
   </section>
@@ -438,10 +462,9 @@ if (typeof module !== 'undefined') module.exports = ENG;
   const NC = 161, NR = 220, RING = 1 << 17, G = 480;
   const GF = Float64Array.from({ length: G }, (_, i) => fAt(i / (G - 1)));
   let fs = 48000, N = 8192, spec, loud, corr, bands, nb, df;
-  let pL, pR, cx, pM, pS, cL, cR, cM, cS, rowK, rowW, rowStart;
+  let pL, pR, cx, pM, pS, cL, cR, cM, cS;
   const bal = { l: new Float64Array(G), r: new Float64Array(G), m: new Float64Array(G), s: new Float64Array(G) };
   const pk = { l: new Float64Array(G), r: new Float64Array(G), m: new Float64Array(G), s: new Float64Array(G) };
-  const nebE = new Float32Array(NC * NR), nebP = new Float32Array(NC * NR);
   const rL = new Float32Array(RING), rR = new Float32Array(RING);
   const bufL = new Float32Array(16384), bufR = new Float32Array(16384), vL = new Float32Array(2048), vR = new Float32Array(2048);
   let wpos = 0, total = 0, anaPos = 0;
@@ -457,29 +480,13 @@ if (typeof module !== 'undefined') module.exports = ENG;
   // nebula frequency range (own zoom) and low-frequency analyser: signal low-passed, decimated,
   // then a long FFT gives ~1.5 Hz resolution below LOWSPLIT
   const NBF = { min: 20, max: 20000 };
-  const nT = f => Math.log(f / NBF.min) / Math.log(NBF.max / NBF.min), nF = t => NBF.min * Math.pow(NBF.max / NBF.min, t);
+  const nT = f => Math.log(f / NBF.min) / Math.log(NBF.max / NBF.min);
   const LOWSPLIT = 250, NL = 4096, DRING = 1 << 15;
-  let D = 8, fsl = 6000, specL, nbl, dfl, lpL, lpR, lcx, lowOK = false, rowSrc, dcount = 0, dpos = 0, dtotal = 0, lowF = null;
+  let D = 8, fsl = 6000, specL, nbl, dfl, lpL, lpR, lcx, lowOK = false, dcount = 0, dpos = 0, dtotal = 0, lowF = null;
   const dL = new Float32Array(DRING), dR = new Float32Array(DRING), lbL = new Float32Array(NL), lbR = new Float32Array(NL);
-  let ROWRGB = [];
-  const panMap = p => $('nscale').value === 'zoom' ? Math.sign(p) * Math.sqrt(Math.abs(p)) : p;
   function lowpass(fc, fsr, Q) {
     const w = 2 * Math.PI * fc / fsr, c = Math.cos(w), al = Math.sin(w) / (2 * Q), a0 = 1 + al;
     return [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0];
-  }
-  function buildRows() {
-    const ks = [], ws = [], src = []; rowStart = new Int32Array(NR + 1);
-    for (let r = 0; r < NR; r++) {
-      rowStart[r] = ks.length;
-      const lo = nF(r / NR), hi = nF((r + 1) / NR), low = hi <= LOWSPLIT ? 1 : 0, bw = low ? dfl : df;
-      src.push(low);
-      const k0 = Math.ceil(lo / bw), k1 = Math.ceil(hi / bw) - 1;
-      if (k1 >= k0) for (let k = k0; k <= k1; k++) { ks.push(k); ws.push(1); }
-      else { const fk = (lo + hi) / 2 / bw, k = Math.floor(fk), u = fk - k, w = (hi - lo) / bw; ks.push(k, k + 1); ws.push(w * (1 - u), w * u); }
-    }
-    rowStart[NR] = ks.length; rowK = Int32Array.from(ks); rowW = Float32Array.from(ws); rowSrc = Uint8Array.from(src);
-    ROWRGB = Array.from({ length: NR }, (_, r) => hueAt(tOf(nF((r + 0.5) / NR))));
-    nebE.fill(0); nebP.fill(0); ov.neb = true;
   }
   function initEngines(keepMeters) {
     spec = new ENG.StereoSpectrum(N, fs);
@@ -498,7 +505,8 @@ if (typeof module !== 'undefined') module.exports = ENG;
       if (k1 < k0) k0 = k1 = Math.round(b.fc / df);
       return { fc: b.fc, k0, k1, num: 0, dl: 0, dr: 0 };
     });
-    buildRows(); rL.fill(0); rR.fill(0); wpos = total = anaPos = 0;
+    smM = new Float32Array(nb).fill(-120); smL = new Float32Array(nbl).fill(-120); nebClear = true;
+    rL.fill(0); rR.fill(0); wpos = total = anaPos = 0;
     for (const k in bal) { bal[k].fill(1e-12); pk[k].fill(-200); }
     sgKey = ''; vgain = 1;
     if (sgOff) { const g = sgOff.getContext('2d'); g.fillStyle = COL.bg; g.fillRect(0, 0, sgOff.width, sgOff.height); }
@@ -530,7 +538,8 @@ if (typeof module !== 'undefined') module.exports = ENG;
     const j0 = Math.floor(b0), j1 = Math.floor(b1);
     return ((C[j1] + (b1 - j1) * p[j1]) - (C[j0] + (b0 - j0) * p[j0])) / (b1 - b0);
   }
-  const tauNeb = () => 0.05 * Math.pow(40, $('pers').value / 100);
+  // per-bin smoothed level (dB) for the Dynamics colour mode
+  let smM = null, smL = null, nebClear = true;
 
   /* ---------- Planification : une analyse tous les fs / taux échantillons, indépendante de l'affichage ---------- */
   function pump() {
@@ -562,22 +571,11 @@ if (typeof module !== 'undefined') module.exports = ENG;
       for (let k = 0; k < nbl; k++) { const a = specL.Lr[k], b = specL.Li[k], c = specL.Rr[k], d2 = specL.Ri[k]; lpL[k] = a * a + b * b; lpR[k] = c * c + d2 * d2; lcx[k] = a * c + b * d2; }
       lowOK = true;
     }
-    // panorama cloud
-    const dec = Math.exp(-dt / tauNeb()), add = 1 - dec;
-    for (let i = 0; i < nebE.length; i++) { nebE[i] *= dec; nebP[i] *= dec; }
-    for (let r = 0; r < NR; r++) {
-      const low = rowSrc[r];
-      if (low && !lowOK) continue;
-      const AL = low ? lpL : pL, AR = low ? lpR : pR, AX = low ? lcx : cx, nmax = low ? nbl : nb;
-      for (let j = rowStart[r]; j < rowStart[r + 1]; j++) {
-        const k = rowK[j]; if (k >= nmax) continue;
-        const e = AL[k] + AR[k];
-        if (e < 1e-13) continue;
-        const pan = panMap(Math.atan2(Math.sqrt(AR[k]), Math.sqrt(AL[k])) * 4 / Math.PI - 1);
-        const idx = r * NC + Math.round((pan + 1) / 2 * (NC - 1)), w = e * rowW[j] * add;
-        nebE[idx] += w; nebP[idx] += w * (2 * AX[k] / e);
-      }
-    }
+    // per-bin smoothed level for Dynamics colouring
+    { const a = 1 - Math.exp(-dt / 0.35);
+      for (let k = 0; k < nb; k++) smM[k] += (10 * Math.log10(pL[k] + pR[k] + 1e-20) - smM[k]) * a;
+      if (lowOK) for (let k = 0; k < nbl; k++) smL[k] += (10 * Math.log10(lpL[k] + lpR[k] + 1e-20) - smL[k]) * a; }
+    nebFresh = true;
     // corrélation par bande
     const bd = Math.exp(-dt / 0.25);
     for (const b of bands) {
@@ -641,130 +639,120 @@ if (typeof module !== 'undefined') module.exports = ENG;
   const HUEN = 96, HUECSS = Array.from({ length: HUEN }, (_, i) => `rgb(${hueAt(i / (HUEN - 1)).map(v => Math.round(v + (255 - v) * 0.3)).join(',')})`);
 
   /* ---------- Nebula : fréquence verticale, panoramique horizontal ---------- */
-  const cNeb = $('cNeb'), cNebO = $('cNebO'), nebImg = document.createElement('canvas'); nebImg.width = NC; nebImg.height = NR;
-  const nebCtx = nebImg.getContext('2d'), nebData = nebCtx.createImageData(NC, NR);
-  const h1 = document.createElement('canvas'), h2 = document.createElement('canvas');
-  h1.width = Math.ceil(NC / 2); h1.height = Math.ceil(NR / 2); h2.width = Math.ceil(NC / 5); h2.height = Math.ceil(NR / 5);
-  const h1c = h1.getContext('2d'), h2c = h2.getContext('2d');
+  /* Nebula, after FLUX:: MiRA's spatial spectrogram: for every frequency a particle placed by the L/R level
+     difference (dB, clamped to ±Focus); each frame is added onto the previous ones, which are blurred and dimmed. */
+  const cNeb = $('cNeb'), cNebO = $('cNebO');
   const nebGeo = (W, H) => ({ x0: 34, y0: 22, pw: W - 68, ph: H - 32 });
-  const NEB_S = 1.25; // the cloud is soft by nature: reduced resolution, 2.5x fewer pixels than Retina
-  const MONO = [76, 198, 255], WARM = [255, 228, 180];
-  function renderNeb() {
+  const NEB_S = 1.25; // reduced backing resolution: the display is soft by nature
+  const mk = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; };
+  let [accA, accAc] = mk(), [accB, accBc] = mk(), [pCv, pCtx] = mk(), pImg = null, nebFresh = false, refS = 1e-6;
+  const lerp3 = (st, t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; let j = 0; while (j < st.length - 2 && t > st[j + 1][0]) j++; const a = st[j], b = st[j + 1], u = (t - a[0]) / (b[0] - a[0] || 1); return [0, 1, 2].map(c => a[1][c] + (b[1][c] - a[1][c]) * u); };
+  const PAL_POWER = [[0, [20, 40, 140]], [0.3, [20, 170, 230]], [0.55, [60, 220, 110]], [0.75, [250, 220, 50]], [0.9, [255, 80, 40]], [1, [255, 245, 235]]];
+  const PAL_DYN = [[0, [70, 40, 200]], [0.45, [30, 190, 210]], [0.5, [120, 230, 200]], [0.7, [255, 190, 60]], [1, [255, 70, 50]]];
+  const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  function particleColour(mode, f, I, dyn) {
+    if (mode === 'freq') return hueAt(tOf(f)).map(v => v + (255 - v) * 0.25);
+    if (mode === 'power') return lerp3(PAL_POWER, I);
+    if (mode === 'dyn') return lerp3(PAL_DYN, 0.5 + dyn / 2);
+    if (mode === 'pd') { const a = lerp3(PAL_POWER, I), b = lerp3(PAL_DYN, 0.5 + dyn / 2); return [0, 1, 2].map(c => (a[c] + b[c]) / 2); }
+    const s0 = hex2($('dtA').value), e0 = hex2($('dtB').value); return [0, 1, 2].map(c => e0[c] + (s0[c] - e0[c]) * I);
+  }
+  // writes this frame's particles into pImg (core only), and draws the low-end trails onto pCtx afterwards
+  function makeParticles(IW, IH, s) {
+    const px = pImg.data; px.fill(0);
+    const mode = $('ncm').value, focus = +$('focus').value, logB = $('logb').checked, blend = +$('lblend').value / 100;
+    const ln = Math.log(NBF.max / NBF.min), szf = +$('psize').value * ($('pscale').checked ? Math.max(0.6, IH / s / 600) : 1);
+    const segs = [];
+    if (lowOK && NBF.min < LOWSPLIT) segs.push([lpL, lpR, smL, dfl, Math.max(1, Math.ceil(NBF.min / dfl)), Math.min(nbl - 1, Math.floor(Math.min(LOWSPLIT, NBF.max) / dfl))]);
+    const fStart = lowOK ? Math.max(NBF.min, LOWSPLIT) : NBF.min;
+    if (NBF.max > fStart) segs.push([pL, pR, smM, df, Math.max(1, Math.ceil(fStart / df)), Math.min(nb - 1, Math.floor(NBF.max / df))]);
+    // AutoScale: intensity relative to the loudest bin (with optional release), else to a fixed reference
+    let mx = 1e-12;
+    for (const [AL, AR, , bw, k0, k1] of segs) for (let k = k0; k <= k1; k++) { const e = (AL[k] + AR[k]) * Math.pow(10, 0.3 * Math.log2(k * bw / 1000)); if (e > mx) mx = e; }
+    if ($('autos').checked) refS = $('autor').checked ? Math.max(mx, refS * Math.exp(-1 / (anaRate() * 0.6))) : mx;
+    else refS = Math.pow(10, -1.2); // −12 dB per bin
+    const refDb = 10 * Math.log10(refS), span = +$('ndr').value;
+    const trails = [];
+    for (const [AL, AR, SM, bw, k0, k1] of segs) {
+      let prev = null;
+      for (let k = k0; k <= k1; k++) {
+        const e = AL[k] + AR[k], f = k * bw;
+        if (e < 1e-14) { prev = null; continue; }
+        const eT = e * Math.pow(10, 0.3 * Math.log2(f / 1000)); // +3 dB/oct so pink noise reads flat
+        // logarithmic: position within the chosen dB range, then a contrast curve so loud and quiet differ clearly
+        let I = logB ? (10 * Math.log10(eT) - (refDb - span)) / span : eT / refS;
+        if (logB && I > 0) I = Math.pow(Math.min(1, I), 1.8);
+        if (I <= 0.002) { prev = null; continue; }
+        I = Math.min(1, blend + (1 - blend) * I);
+        const ddb = AL[k] > 0 && AR[k] > 0 ? 10 * Math.log10(AR[k] / AL[k]) : (AR[k] > 0 ? 99 : -99);
+        const fx = (Math.max(-1, Math.min(1, ddb / focus)) + 1) / 2, fy = 1 - nT(f);
+        const dyn = Math.max(-1, Math.min(1, (10 * Math.log10(e) - SM[k]) / 10));
+        const c = particleColour(mode, f, I, dyn);
+        const gap = IH * Math.log((k + 1) / k) / ln, spaced = gap >= 3 * s;
+        if (spaced) { if (prev && Math.abs(prev[0] - fx) < 0.3) trails.push([prev[0], prev[1], fx, fy, Math.min(I, prev[2]), c]); prev = [fx, fy, I]; } else prev = null;
+        // where many bins share a pixel row (high end), each one weighs less so the cloud does not saturate
+        const w = I * Math.max(0.12, Math.min(1, gap / (1.2 * s)));
+        const r = Math.max(0.8, (0.5 + 1.1 * I) * szf * s), cx2 = fx * (IW - 1), cy = fy * (IH - 1), r2 = r * r;
+        const xa = Math.max(0, Math.floor(cx2 - r)), xb = Math.min(IW - 1, Math.ceil(cx2 + r));
+        const ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(IH - 1, Math.ceil(cy + r));
+        for (let yy = ya; yy <= yb; yy++) for (let xx = xa, o = (yy * IW + xa) * 4; xx <= xb; xx++, o += 4) {
+          const q = 1 - ((xx - cx2) ** 2 + (yy - cy) ** 2) / r2; if (q <= 0) continue; // round, soft-edged particle
+          const a = w * q; px[o] += c[0] * a; px[o + 1] += c[1] * a; px[o + 2] += c[2] * a; px[o + 3] = 255;
+        }
+      }
+    }
+    pCtx.putImageData(pImg, 0, 0);
+    pCtx.globalCompositeOperation = 'lighter'; pCtx.lineCap = 'round';
+    for (const [ax, ay, bx, by, I, c] of trails) {
+      pCtx.strokeStyle = `rgb(${c.map(v => v | 0).join(',')})`; pCtx.globalAlpha = Math.min(1, I * 1.2); pCtx.lineWidth = 1.6 * szf * s;
+      pCtx.beginPath(); pCtx.moveTo(ax * (IW - 1), ay * (IH - 1)); pCtx.lineTo(bx * (IW - 1), by * (IH - 1)); pCtx.stroke();
+    }
+    pCtx.globalAlpha = 1; pCtx.globalCompositeOperation = 'source-over';
+  }
+  let lastNeb = 0;
+  function renderNeb(now) {
     const s = Math.min(dpr(), NEB_S); fit(cNeb, s);
     const W = cNeb._w, H = cNeb._h, { x0, y0, pw, ph } = nebGeo(W, H), g = ctx2(cNeb, s);
-    const floor = +$('floor').value, cm = $('ncol').value, show = $('nshow').value, bright = +$('nbright').value, glow = +$('nglow').value;
-    const px = nebData.data, top = (cm === 'f' || cm === 'm' ? -18 : -6) - bright, span = top - floor;
-    if (show !== 'points') for (let r = 0; r < NR; r++) {
-      const y = NR - 1 - r, hc = cm === 'm' ? MONO : ROWRGB[r];
-      for (let c = 0; c < NC; c++) {
-        const i = r * NC + c, e = nebE[i], o = (y * NC + c) * 4;
-        let v = (10 * Math.log10(e + 1e-20) - floor) / span; v = v < 0 ? 0 : v > 1 ? 1 : v;
-        let R, G2, B;
-        if (cm === 'f' || cm === 'm') {
-          const b = v * Math.sqrt(v), w = v > 0.7 ? (v - 0.7) / 0.3 * 0.7 : 0;
-          R = hc[0] * b; G2 = hc[1] * b; B = hc[2] * b;
-          R += (255 * b - R) * w; G2 += (255 * b - G2) * w; B += (255 * b - B) * w;
-        } else {
-          const ci = (v * 255) | 0; R = CMAP[ci * 3]; G2 = CMAP[ci * 3 + 1]; B = CMAP[ci * 3 + 2];
-          if (v === 0) R = G2 = B = 0;
-          if (cm === 'p' && v > 0 && e > 0) {
-            const q = nebP[i] / e;
-            if (q < -0.05) { const m = Math.min(1, -q * 1.3) * Math.min(1, v * 2.2), k = 0.35 + 0.65 * v; R += (ANTI[0] * k - R) * m; G2 += (ANTI[1] * k - G2) * m; B += (ANTI[2] * k - B) * m; }
-          }
-        }
-        px[o] = R; px[o + 1] = G2; px[o + 2] = B; px[o + 3] = 255;
+    const IW = Math.max(1, Math.round(pw * s)), IH = Math.max(1, Math.round(ph * s));
+    if (accA.width !== IW || accA.height !== IH) { for (const c of [accA, accB, pCv]) { c.width = IW; c.height = IH; } pImg = pCtx.createImageData(IW, IH); nebClear = true; }
+    if (nebClear) { accAc.clearRect(0, 0, IW, IH); nebClear = false; }
+    if (nebFresh) {
+      nebFresh = false;
+      const dtf = Math.min(0.1, Math.max(0.004, (now - (lastNeb || now)) / 1000)); lastNeb = now;
+      // previous frames: blurred and dimmed (Fading is per 60 Hz frame, scaled to the real frame time)
+      const keep = Math.pow(1 - +$('fading').value / 100, dtf * 60), blur = +$('blurk').value;
+      accBc.globalCompositeOperation = 'copy'; accBc.globalAlpha = keep; accBc.filter = blur > 0 ? `blur(${blur * 0.35 * s}px)` : 'none';
+      accBc.drawImage(accA, 0, 0); accBc.filter = 'none'; accBc.globalAlpha = 1;
+      // this frame's particles, drawn in several passes: wider and softer each time, building readable clouds
+      makeParticles(IW, IH, s);
+      accBc.globalCompositeOperation = 'lighter';
+      const passes = +$('passes').value;
+      for (let p = 0; p < passes; p++) {
+        accBc.filter = p ? `blur(${(1.5 * p) * +$('psize').value * s}px)` : 'none';
+        accBc.globalAlpha = p ? 0.9 / p : 1; accBc.drawImage(pCv, 0, 0);
       }
+      accBc.filter = 'none'; accBc.globalAlpha = 1; accBc.globalCompositeOperation = 'source-over';
+      [accA, accB] = [accB, accA]; [accAc, accBc] = [accBc, accAc];
     }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     g.fillStyle = COL.bg; g.fillRect(0, 0, W, H);
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low';
     const bgG = g.createLinearGradient(x0, 0, x0 + pw, 0);
     bgG.addColorStop(0, '#0f1c3a'); bgG.addColorStop(0.5, '#04060b'); bgG.addColorStop(1, '#0f1c3a');
     g.fillStyle = bgG; g.fillRect(x0, y0, pw, ph);
-    g.globalCompositeOperation = 'lighter';
-    if (show !== 'points') {
-      nebCtx.putImageData(nebData, 0, 0);
-      if (glow > 0) {
-        h1c.drawImage(nebImg, 0, 0, h1.width, h1.height); h2c.drawImage(h1, 0, 0, h2.width, h2.height);
-        g.globalAlpha = Math.min(1, 0.95 * glow); g.drawImage(h2, x0, y0, pw, ph);
-        g.globalAlpha = Math.min(1, 0.6 * glow); g.drawImage(h1, x0, y0, pw, ph);
-      }
-      g.globalAlpha = glow > 0 ? 0.85 : 1; g.drawImage(nebImg, x0, y0, pw, ph);
-    }
-    if (show !== 'cloud') drawParticles(g, x0, y0, pw, ph, floor + 30 - bright, -18 - bright, cm);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    if ($('cent').checked) {
-      g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.25; g.beginPath(); let on = false;
-      for (let r = 0; r < NR; r++) {
-        let se = 0, sp = 0;
-        for (let c = 0; c < NC; c++) { const e = nebE[r * NC + c]; se += e; sp += e * (c / (NC - 1) * 2 - 1); }
-        const y = y0 + ph * (1 - (r + 0.5) / NR);
-        if (dbOf(se) > floor + 18) { const x = x0 + pw * (sp / se + 1) / 2; on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; } else on = false;
-      }
-      g.stroke();
-    }
+    g.globalCompositeOperation = 'lighter'; g.drawImage(accA, x0, y0, pw, ph); g.globalCompositeOperation = 'source-over';
     const d = dpr();
     if (fit(cNebO, d) || ov.neb) {
       ov.neb = false; const o = ctx2(cNebO, d); o.clearRect(0, 0, W, H);
       const ticks = NTICK.filter(f => f >= NBF.min && f <= NBF.max), dense = Math.log10(NBF.max / NBF.min) <= 1.5;
-      const name = f => NLAB[f] || (f >= 1000 ? f / 1000 + 'k' : String(f));
-      if ($('ngrid').checked) {
-        o.lineWidth = 1 / d;
-        for (const f of ticks) { const y = y0 + ph * (1 - nT(f)); o.strokeStyle = NLAB[f] || dense ? 'rgba(200,215,235,.16)' : 'rgba(200,215,235,.06)'; o.beginPath(); o.moveTo(x0, y); o.lineTo(x0 + pw, y); o.stroke(); }
-        for (const p of [-0.5, 0, 0.5]) { const x = x0 + pw * (panMap(p) + 1) / 2; o.strokeStyle = p ? 'rgba(200,215,235,.08)' : 'rgba(200,215,235,.18)'; o.beginPath(); o.moveTo(x, y0); o.lineTo(x, y0 + ph); o.stroke(); }
-      }
-      for (const f of ticks) if (NLAB[f] || dense) { const y = y0 + ph * (1 - nT(f)); label(o, name(f), x0 - 6, y, 'right'); label(o, name(f), x0 + pw + 6, y, 'left'); }
-      label(o, 'L', x0, 10, 'left'); label(o, 'C', x0 + pw / 2, 10, 'center', COL.ink); label(o, 'R', x0 + pw, 10, 'right');
-      for (const p of [-0.5, 0.5]) label(o, '50', x0 + pw * (panMap(p) + 1) / 2, 10, 'center');
+      const name = f => NLAB[f] || (f >= 1000 ? f / 1000 + 'k' : String(f)), focus = +$('focus').value;
+      o.lineWidth = 1 / d;
+      if ($('fgrid').checked) for (const f of ticks) { const y = y0 + ph * (1 - nT(f)); o.strokeStyle = NLAB[f] || dense ? 'rgba(200,215,235,.16)' : 'rgba(200,215,235,.06)'; o.beginPath(); o.moveTo(x0, y); o.lineTo(x0 + pw, y); o.stroke(); }
+      const wt = [-24, -18, -12, -6, 0, 6, 12, 18, 24].filter(v => Math.abs(v) < focus || v === 0);
+      if ($('wgrid').checked) for (const v of wt) { const x = x0 + pw * (v / focus + 1) / 2; o.strokeStyle = v ? 'rgba(200,215,235,.07)' : 'rgba(200,215,235,.18)'; o.beginPath(); o.moveTo(x, y0); o.lineTo(x, y0 + ph); o.stroke(); }
+      if ($('flab').checked) for (const f of ticks) if (NLAB[f] || dense) { const y = y0 + ph * (1 - nT(f)); label(o, name(f), x0 - 6, y, 'right'); label(o, name(f), x0 + pw + 6, y, 'left'); }
+      label(o, 'L', x0, 10, 'left'); label(o, 'R', x0 + pw, 10, 'right');
+      for (const v of wt) if (Math.abs(v) <= focus - 6 || v === 0) label(o, v ? String(Math.abs(v)) : 'C', x0 + pw * (v / focus + 1) / 2, 10, 'center', v ? COL.dim : COL.ink);
     }
-  }
-  // each FFT bin becomes a point; in the low end (long FFT) spaced bins are joined into a trail.
-  // Points are written pixel by pixel into one image, drawn in a single call.
-  const HUERGB = Array.from({ length: HUEN }, (_, i) => hueAt(i / (HUEN - 1)).map(v => v + (255 - v) * 0.3));
-  const pCv = document.createElement('canvas'), pCtx = pCv.getContext('2d'); let pImg = null;
-  function drawParticles(g, x0, y0, pw, ph, thr, ptop, cm) {
-    const s = g._s, IW = Math.max(1, Math.round(pw * s)), IH = Math.max(1, Math.round(ph * s)), sz = +$('npsz').value;
-    if (!pImg || pImg.width !== IW || pImg.height !== IH) { pCv.width = IW; pCv.height = IH; pImg = pCtx.createImageData(IW, IH); }
-    const px = pImg.data; px.fill(0);
-    const ln = Math.log(NBF.max / NBF.min), fixed = cm === 'm' ? MONO.map(v => v + (255 - v) * 0.3) : cm === 'f' ? null : WARM;
-    g.lineCap = 'round';
-    // two segments: long FFT below LOWSPLIT, main FFT above
-    const segs = [];
-    if (lowOK && NBF.min < LOWSPLIT) segs.push([lpL, lpR, dfl, Math.max(1, Math.ceil(NBF.min / dfl)), Math.min(nbl - 1, Math.floor(Math.min(LOWSPLIT, NBF.max) / dfl))]);
-    const fStart = lowOK ? Math.max(NBF.min, LOWSPLIT) : NBF.min;
-    if (NBF.max > fStart) segs.push([pL, pR, df, Math.max(1, Math.ceil(fStart / df)), Math.min(nb - 1, Math.floor(NBF.max / df))]);
-    for (const [AL, AR, bw, k0, k1] of segs) {
-      const kLine = Math.floor(1 / (Math.exp(3 * ln / ph) - 1) * (bw === dfl ? 1 : 1)) , trailMax = bw === dfl ? k1 : Math.min(k1, kLine);
-      let pxp = 0, pyp = 0, pup = 0, has = false;
-      for (let k = k0; k <= k1; k++) {
-        const e = AL[k] + AR[k];
-        if (e < 1e-14) { has = false; continue; }
-        const f = k * bw, t = nT(f), u = (dbOf(e) + 3 * Math.log2(f / 1000) - thr) / (ptop - thr);
-        const fx = (panMap(Math.atan2(Math.sqrt(AR[k]), Math.sqrt(AL[k])) * 4 / Math.PI - 1) + 1) / 2, fy = 1 - t;
-        const hi = Math.min(HUEN - 1, Math.max(0, Math.round(tOf(f) * (HUEN - 1))));
-        // a trail only where neighbouring bins are at least 3 px apart
-        const spaced = ph * Math.log((k + 1) / k) / ln >= 3;
-        if (spaced && k <= trailMax) {
-          const x = x0 + pw * fx, y = y0 + ph * fy;
-          if (has && u > 0 && pup > 0) {
-            const a = Math.min(1, Math.min(u, pup) * 1.3);
-            g.strokeStyle = fixed ? `rgb(${fixed.join(',')})` : HUECSS[hi];
-            g.globalAlpha = a * 0.35; g.lineWidth = 8 * sz; g.beginPath(); g.moveTo(pxp, pyp); g.lineTo(x, y); g.stroke();
-            g.globalAlpha = Math.min(1, a * 1.2); g.lineWidth = 2.2 * sz; g.stroke();
-          }
-          pxp = x; pyp = y; pup = u; has = true;
-        } else has = false;
-        if (u <= 0) continue;
-        const uu = Math.min(1, u), al = uu < 0.45 ? 0.45 : 0.95, r = ((spaced ? 2 + 2 * uu : 1.3 + 1.9 * uu) * sz * s) / 2, c = fixed || HUERGB[hi];
-        const cx2 = fx * (IW - 1), cy = fy * (IH - 1);
-        const xa = Math.max(0, Math.round(cx2 - r)), xb = Math.min(IW - 1, Math.max(xa, Math.round(cx2 + r) - 1));
-        const ya2 = Math.max(0, Math.round(cy - r)), yb2 = Math.min(IH - 1, Math.max(ya2, Math.round(cy + r) - 1));
-        const R = c[0] * al, G = c[1] * al, B = c[2] * al;
-        for (let yy = ya2; yy <= yb2; yy++) for (let xx = xa, o = (yy * IW + xa) * 4; xx <= xb; xx++, o += 4) { px[o] += R; px[o + 1] += G; px[o + 2] += B; px[o + 3] = 255; }
-      }
-    }
-    pCtx.putImageData(pImg, 0, 0);
-    g.globalAlpha = 1; g.drawImage(pCv, x0, y0, pw, ph);
   }
 
   /* ---------- Spectre ---------- */
@@ -970,7 +958,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
   const vis = el => seen.get(el.closest('section')) && el.clientWidth > 20 && el.clientHeight > 20;
   const safe = (el, fn) => { if (vis(el)) try { fn(); } catch (err) { console.error(err); } };
   function render(fresh, now) {
-    safe(cNeb, renderNeb); safe(cSpec, renderSpec); safe(cSg, renderSg); safe(cVec, () => renderVec(fresh)); safe(cBc, renderBc);
+    safe(cNeb, () => renderNeb(now)); safe(cSpec, renderSpec); safe(cSg, renderSg); safe(cVec, () => renderVec(fresh)); safe(cBc, renderBc);
     if (updateMeters(now) || ov.lh) safe(cLh, renderLoud);
   }
 
@@ -1032,21 +1020,22 @@ registerProcessor('cap',Cap);`;
   $('dev').addEventListener('change', () => startLive(false));
   $('fftn').addEventListener('change', e => { N = +e.target.value; initEngines(true); });
   $('fpsT').addEventListener('change', () => { showRes(); acc = 0; });
-  for (const id of ['floor', 'ncol', 'nshow', 'cent', 'ngrid', 'npsz', 'nglow', 'smode', 'tilt', 'hold', 'agc', 'target']) $(id).addEventListener('change', () => { dirty = true; ov.lh = true; ov.neb = true; lastLoudTxt = 0; });
-  $('nbright').addEventListener('input', () => { dirty = true; });
-  $('nrange').addEventListener('change', e => { const [a, b] = e.target.value.split('-').map(Number); NBF.min = a; NBF.max = b; buildRows(); dirty = true; });
-  $('nscale').addEventListener('change', () => { nebE.fill(0); nebP.fill(0); ov.neb = true; dirty = true; });
-  $('reset').addEventListener('click', () => { loud.reset(); for (const k in pk) pk[k].fill(-200); nebE.fill(0); nebP.fill(0); lastLoudTxt = 0; dirty = true; });
-  $('pers').addEventListener('input', () => { $('persv').textContent = fr(tauNeb(), 2) + ' s'; });
+  for (const id of ['ncm', 'focus', 'fgrid', 'wgrid', 'flab', 'smode', 'tilt', 'hold', 'agc', 'target']) $(id).addEventListener('change', () => { dirty = true; ov.lh = true; ov.neb = true; lastLoudTxt = 0; });
+  const setRange = () => { NBF.min = +$('fmin').value; NBF.max = Math.max(NBF.min * 2, +$('fmax').value); nebClear = true; ov.neb = true; dirty = true; };
+  $('fmin').addEventListener('change', setRange); $('fmax').addEventListener('change', setRange);
+  $('focus').addEventListener('change', () => { nebClear = true; });
+  const duo = () => { $('duo').hidden = $('ncm').value !== 'duo'; }; $('ncm').addEventListener('change', duo);
+  $('nset').addEventListener('click', () => { const p = $('nsetp'); p.hidden = !p.hidden; $('nset').setAttribute('aria-pressed', !p.hidden); });
+  $('reset').addEventListener('click', () => { loud.reset(); for (const k in pk) pk[k].fill(-200); nebClear = true; lastLoudTxt = 0; dirty = true; });
   // panorama settings are remembered
-  const NKEYS = ['ncol', 'nshow', 'nrange', 'nscale', 'pers', 'nbright', 'floor', 'nglow', 'npsz', 'cent', 'ngrid', 'smode', 'smooth', 'resp', 'tilt', 'hold', 'sgch', 'agc', 'fftn', 'fpsT'];
+  const NKEYS = ['ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'smode', 'smooth', 'resp', 'tilt', 'hold', 'sgch', 'agc', 'fftn', 'fpsT'];
   try {
     const st = JSON.parse(localStorage.getItem('betteranalyse-settings') || '{}');
     for (const k of NKEYS) if (k in st) { const el = $(k); if (el.type === 'checkbox') el.checked = !!st[k]; else el.value = st[k]; }
-    N = +$('fftn').value; const [a, b] = $('nrange').value.split('-').map(Number); NBF.min = a; NBF.max = b;
+    N = +$('fftn').value; NBF.min = +$('fmin').value; NBF.max = +$('fmax').value; duo();
   } catch (e) {}
   const saveSettings = () => { try { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } localStorage.setItem('betteranalyse-settings', JSON.stringify(st)); } catch (e) {} };
-  for (const k of NKEYS) $(k).addEventListener('change', saveSettings);
+  for (const k of NKEYS) { $(k).addEventListener('change', saveSettings); $(k).addEventListener('input', saveSettings); }
 
   /* ---------- Boucle d'affichage : cadence plafonnée au réglage Images/s ---------- */
   let last = performance.now(), acc = 0, pending = false, dirty = true;
@@ -1168,7 +1157,6 @@ registerProcessor('cap',Cap);`;
   try { const t = localStorage.getItem('analyseur-norme'); if (t && LP[t]) $('target').value = t; } catch (e) {}
   $('target').addEventListener('change', e => { try { localStorage.setItem('analyseur-norme', e.target.value); } catch (err) {} });
 
-  $('persv').textContent = fr(tauNeb(), 2) + ' s';
   initEngines();
   requestAnimationFrame(frame);
   startLive(true); // the app starts listening right away (the browser may need a click on Start input)
