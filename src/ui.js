@@ -1424,7 +1424,25 @@ registerProcessor('cap',Cap);`;
   function selMark() { for (const [k, el] of Object.entries(SEC)) el.classList.toggle('msel', SEL.has(k)); }
   $('moveLay').addEventListener('change', () => { if (!$('moveLay').checked) { SEL.clear(); selMark(); } });
   addEventListener('keydown', e => { if (e.key === 'Escape' && SEL.size) { SEL.clear(); selMark(); } });
-  main.addEventListener('pointerdown', e => { if (e.target === main && SEL.size) { SEL.clear(); selMark(); } });
+  // mouse selection in Move panels mode: hold the left button anywhere outside a panel bar or resize corner and drag a
+  // rectangle; every panel it touches is selected. A simple click anywhere clears the selection.
+  const marq = document.createElement('div'); marq.className = 'marq'; document.body.append(marq);
+  document.addEventListener('pointerdown', e => {
+    if (!document.body.classList.contains('edit') || e.button !== 0 || !wide()) return;
+    if (e.target.closest('.ehead, .rsz, header.bar, .floatwin, .drw, button, select, input, a')) return;
+    e.preventDefault();
+    const x0 = e.clientX, y0 = e.clientY; let moved = false;
+    const pick = (x1, y1) => {
+      const L = Math.min(x0, x1), R = Math.max(x0, x1), T = Math.min(y0, y1), B = Math.max(y0, y1);
+      Object.assign(marq.style, { display: 'block', left: L + 'px', top: T + 'px', width: R - L + 'px', height: B - T + 'px' });
+      SEL.clear();
+      for (const [k, el] of Object.entries(SEC)) { if (el.hidden || el.offsetParent === null) continue; const r = el.getBoundingClientRect(); if (r.left < R && r.right > L && r.top < B && r.bottom > T) SEL.add(k); }
+      selMark();
+    };
+    const mv = ev => { if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; moved = true; pick(ev.clientX, ev.clientY); };
+    const upq = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', upq); marq.style.display = 'none'; if (!moved) { SEL.clear(); selMark(); } };
+    addEventListener('pointermove', mv); addEventListener('pointerup', upq);
+  }, true);
   function grabGroup(e, id) {
     e.preventDefault();
     const ids = [...SEL].filter(k => item(k) && item(k).on), cw = (main.clientWidth + GAP) / COLS, RU = rowUnit(), base = clone(LAY), el0 = SEC[id];
@@ -1433,8 +1451,10 @@ registerProcessor('cap',Cap);`;
     const px = e.clientX, py = e.clientY;
     held = { el: el0, it: item(id), ru: RU }; ids.forEach(k => SEC[k].classList.add('drag')); el0.setPointerCapture(e.pointerId);
     const gpx = (line, u) => Math.max(0, line * u - (line > 0 ? GAP / 2 : 0));
+    let gm = false;
     const move = ev => {
       const dx = ev.clientX - px, dy = ev.clientY - py, cfgs = new Map(LAY.map(o => [o.id, o.cfg]));
+      if (!gm && Math.hypot(dx, dy) < 4) return; gm = true;
       LAY = clone(base); LAY.forEach(o => { o.cfg = cfgs.get(o.id); });
       const its = ids.map(item), others = LAY.filter(o => o.on && !ids.includes(o.id));
       // the group snaps as one block: its outer edges and centre to the other panels and the page
@@ -1453,6 +1473,7 @@ registerProcessor('cap',Cap);`;
     const up = () => {
       el0.removeEventListener('pointermove', move); el0.removeEventListener('pointerup', up); el0.removeEventListener('pointercancel', up);
       ids.forEach(k => SEC[k].classList.remove('drag')); held = null; showGuide(guideX, false); showGuide(guideY, false); settle(); apply(); saveLayout();
+      if (!gm) { SEL.clear(); selMark(); } // a click on a selected bar without moving clears the selection
     };
     el0.addEventListener('pointermove', move); el0.addEventListener('pointerup', up); el0.addEventListener('pointercancel', up);
   }

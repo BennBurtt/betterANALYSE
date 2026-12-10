@@ -15,22 +15,19 @@ def stack(x, w, y0, h, n):
     for v in hs: out.append((x, y, w, v)); y += v
     return out
 def sr_layout(fmt):
+    # Ben's 5.1 arrangement: Panorama 9 wide on the left, L/R downmix spectrum on top (15 wide), a 7-wide column of
+    # spectra (LFE, then each pair) and a 8-wide Sound field beside it; extra spectra go under the Sound field
     S = ['LFE'] + PAIRS[fmt]
-    top = 34 if len(S) <= 3 else 30
-    H = PAGE - top; hsf = 50 if len(S) > 2 else H
-    best = None
-    for rL in range(1, len(S) + 1):
-        rR = len(S) - rL; hl = H / rL; hr = (H - hsf) / rR if rR else 1e9
-        if rR and H - hsf < 16 * rR: continue
-        m = min(hl, hr)
-        if best is None or m > best[0]: best = (m, rL, rR)
-    _, rL, rR = best
-    lay = [{'id': 'neb', 'type': 'neb', 'x': 0, 'y': 0, 'w': 11, 'h': PAGE, 'on': True},
-           {'id': 'spec1', 'type': 'spec', 'x': 11, 'y': 0, 'w': 13, 'h': top, 'on': True, 'cfg': {'src': 'dmx', 'smooth': '0.0417'}}]
-    cells = stack(11, 7, top, H, rL) + (stack(18, 6, top, H - hsf, rR) if rR else [])
+    top = 34 if len(S) <= 3 else 28
+    H = PAGE - top; MINH = 18
+    inCol = min(len(S), max(1, H // MINH)); rest = S[inCol:]
+    hsf = H - MINH * len(rest)
+    lay = [{'id': 'neb', 'type': 'neb', 'x': 0, 'y': 0, 'w': 9, 'h': PAGE, 'on': True},
+           {'id': 'spec1', 'type': 'spec', 'x': 9, 'y': 0, 'w': 15, 'h': top, 'on': True, 'cfg': {'src': 'dmx', 'smooth': '0.0417'}}]
+    cells = stack(9, 7, top, H, inCol) + (stack(16, 8, top + hsf, H - hsf, len(rest)) if rest else [])
     for k, (src_id, (x, y, w, h)) in enumerate(zip(S, cells)):
         lay.append({'id': f'spec{k + 2}', 'type': 'spec', 'x': x, 'y': y, 'w': w, 'h': h, 'on': True, 'cfg': {'src': src_id, 'resp': '0.08', 'smooth': '0.0833'}})
-    lay.append({'id': 'sf', 'type': 'sf', 'x': 18, 'y': PAGE - hsf, 'w': 6, 'h': hsf, 'on': True})
+    lay.append({'id': 'sf', 'type': 'sf', 'x': 16, 'y': top, 'w': 8, 'h': hsf, 'on': True})
     return lay + hidden
 def sf_layout():
     return [dict(o) for o in sf['lay'] if o['type'] != 'spec' or o['on']] 
