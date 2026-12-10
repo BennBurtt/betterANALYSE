@@ -555,6 +555,8 @@
         const g = img.getContext('2d'); g.fillStyle = 'rgb(' + LUT[0] % 256 + ',' + (LUT[0] >> 8 & 255) + ',' + (LUT[0] >> 16 & 255) + ')'; g.fillRect(0, 0, img.width, img.height);
         P.ov = true;
       };
+      const chVis = () => { const s = P.src(); q('sgch').closest('label').hidden = s !== 'dmx' && !s.includes('|'); };
+      const t0 = P.title; P.title = () => { t0(); chVis(); };
       P.onCfg = k => {
         if (k === 'sgfrz') return;
         if (buildLUT()) repaint();
@@ -567,9 +569,10 @@
         buildLUT(); setup();
         const { T, Fn } = dims();
         acc += dt * T / +V('sgspan'); let step = Math.floor(acc); if (step < 1) return; acc -= step; step = Math.min(step, T);
-        const a = computeAna(getAna(P.src()), end), ch = V('sgch');
-        const C = { m: a.cM, s: a.cS, l: a.cL, r: a.cR }[ch], p = { m: a.pM, s: a.pS, l: a.pL, r: a.pR }[ch];
-        const col = new Float32Array(Fn); for (let k = 0; k < Fn; k++) col[k] = dbOf(avgC(C, p, BL[k], BH[k]));
+        // pair downmix: 0.707·(A + B), the −3 dB sum (ITU-R BS.775 coefficient) = 2 × Mid power; a single channel is shown as is
+        const src = P.src(), mono = src !== 'dmx' && !src.includes('|'), a = computeAna(getAna(src), end), ch = mono ? 'l' : V('sgch');
+        const C = { d: a.cM, m: a.cM, s: a.cS, l: a.cL, r: a.cR }[ch], p = { d: a.pM, m: a.pM, s: a.pS, l: a.pL, r: a.pR }[ch], gain = ch === 'd' ? 2 : 1;
+        const col = new Float32Array(Fn); for (let k = 0; k < Fn; k++) col[k] = dbOf(gain * avgC(C, p, BL[k], BH[k]));
         const g = img.getContext('2d'), v = vert(), W = img.width, H = img.height;
         const id = v ? g.createImageData(W, step) : g.createImageData(step, H), px = new Uint32Array(id.data.buffer);
         for (let k = 0; k < Fn; k++) { const c = LUT[lutIdx(col[k] + TL[k])]; for (let s = 0; s < step; s++) { if (v) px[s * W + k] = c; else px[(Fn - 1 - k) * step + s] = c; } }
