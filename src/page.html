@@ -95,6 +95,7 @@ input[type=range]{accent-color:var(--l);width:120px}
   <div class="fwrow lpre"><input id="lpName" type="text" placeholder="Preset name" maxlength="40"><button id="lpSave" class="btn sm" type="button">Save</button></div>
   <p id="lpMsg" class="mhelp" hidden></p>
   <div id="layChips" class="chips"></div>
+  <div class="fwrow"><button id="lpFit" class="btn sm" type="button" title="Make the page exactly as tall as the panels, so everything fits the window again">Fit page to window</button></div>
   <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button></div>
 </div>
 <div class="info">
@@ -159,6 +160,9 @@ main.lay .fig{min-height:40px!important}
 main.lay>section.loud{overflow-y:auto}
 main.lay .lgrid{grid-template-columns:repeat(auto-fit,minmax(5.2em,1fr))}
 main.lay .neb .fig,main.lay .spec .fig,main.lay .sg .fig,main.lay .vec .fig,main.lay .bc .fig{min-height:40px!important}
+.guide{position:absolute;display:none;pointer-events:none;z-index:7;background:#ff4fd8}.guide.gx{top:0;bottom:0;width:1px;margin-left:-.5px}.guide.gy{left:0;right:0;height:1px;margin-top:-.5px}
+.pagedge{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(255,79,216,.55);display:none;pointer-events:none;z-index:2}
+body:not(.edit) .pagedge{display:none!important}
 .ghost{position:absolute;border:2px dashed var(--l);border-radius:8px;background:rgba(76,198,255,.07);pointer-events:none;display:none;z-index:1}
 .ehead{display:none;position:absolute;left:0;right:0;top:0;height:40px;z-index:4;align-items:center;gap:8px;padding:0 6px 0 10px;background:rgba(18,26,36,.95);border-bottom:1px solid #2a3a4c;cursor:grab;touch-action:none;font:600 15px "Barlow Semi Condensed","Arial Narrow",sans-serif}
 .ehead b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1055,7 +1055,8 @@ registerProcessor('cap',Cap);`;
   function settle(fixed) {
     const its = LAY.filter(o => o.on && o !== fixed).sort((a, b) => a.y - b.y || a.x - b.x), placed = fixed ? [fixed] : [];
     for (const it of its) {
-      while (it.y > 0 && !placed.some(p => hit(p, { ...it, y: it.y - 1 }))) it.y--;
+      while (it.y >= 1 && !placed.some(p => hit(p, { ...it, y: it.y - 1 }))) it.y--;
+      if (it.y > 0 && it.y < 1 && !placed.some(p => hit(p, { ...it, y: 0 }))) it.y = 0;
       while (placed.some(p => hit(p, it))) it.y++;
       placed.push(it);
     }
@@ -1063,13 +1064,35 @@ registerProcessor('cap',Cap);`;
   const wide = () => main.clientWidth >= NARROW;
   // row height follows the window: the whole layout fills the window height and keeps its proportions (frozen while dragging)
   const PAD_B = 28;
+  // the page is one window high, PAGE rows; panels pushed past it (forcing at the bottom edge) make the page scroll
+  const contentRows = () => Math.max(1, ...LAY.filter(o => o.on).map(o => o.y + o.h));
+  let PAGE = store.get(KEY + '-page', 0) || contentRows();
+  const savePage = () => store.set(KEY + '-page', PAGE);
   function rowUnit() {
     if (held) return held.ru;
-    const rows = Math.max(1, ...LAY.filter(o => o.on).map(o => o.y + o.h));
+    const rows = PAGE;
     const avail = innerHeight - (main.getBoundingClientRect().top + scrollY) - PAD_B;
     return Math.max(4, (avail + GAP) / rows);
   }
   const ghost = document.createElement('div'); ghost.className = 'ghost'; main.appendChild(ghost);
+  const guideX = document.createElement('div'), guideY = document.createElement('div'), pageEdge = document.createElement('div');
+  guideX.className = 'guide gx'; guideY.className = 'guide gy'; pageEdge.className = 'pagedge'; main.append(guideX, guideY, pageEdge);
+  const SNAP_PX = 12, FORCE_PX = 70;
+  // nearest alignment (edges and centres of the other panels and of the page) within SNAP_PX; returns the position and the guide line
+  function snapAxis(f, size, spans, page, unit, ends = 'all') {
+    const cands = [];
+    const add = (v, line) => cands.push({ v, line });
+    for (const [a, b] of spans) {
+      if (ends !== 'end') { add(a, a); add(b, b); add((a + b) / 2 - size / 2, (a + b) / 2); }
+      if (ends !== 'start') { add(a - size, a); add(b - size, b); }
+    }
+    if (ends !== 'end') { add(0, 0); add((page - size) / 2, page / 2); }
+    if (ends !== 'start') add(page - size, page);
+    let best = null;
+    for (const c of cands) { const d = Math.abs(c.v - f) * unit; if (d <= SNAP_PX && (!best || d < best.d)) best = { ...c, d }; }
+    return best;
+  }
+  const showGuide = (g, on, px, vertical) => { g.style.display = on ? 'block' : 'none'; if (on) g.style[vertical ? 'left' : 'top'] = px + 'px'; };
   let held = null;
   const ICON_X = '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const ICON_GRIP = '<svg viewBox="0 0 12 18" width="10" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg>';
@@ -1107,7 +1130,8 @@ registerProcessor('cap',Cap);`;
       if (held && held.el === el) continue;
       Object.assign(el.style, { left: it.x * cw + 'px', top: it.y * RU + 'px', width: it.w * cw - GAP + 'px', height: it.h * RU - GAP + 'px', order: '' });
     }
-    main.style.height = wide() ? bottom * RU - GAP + 'px' : '';
+    pageEdge.style.display = wide() && bottom > PAGE ? 'block' : 'none'; pageEdge.style.top = PAGE * RU - GAP / 2 + 'px';
+    main.style.height = wide() ? Math.max(bottom, PAGE) * RU - GAP + 'px' : '';
     if (held && wide()) { const it = held.it; Object.assign(ghost.style, { display: 'block', left: it.x * cw + 'px', top: it.y * RU + 'px', width: it.w * cw - GAP + 'px', height: it.h * RU - GAP + 'px' }); }
     else ghost.style.display = 'none';
     for (const it of LAY) { const sz = SEC[it.id] && SEC[it.id].querySelector('.ehead small'); if (sz) sz.textContent = wide() ? `${it.w} × ${it.h}` : ''; }
@@ -1124,21 +1148,37 @@ registerProcessor('cap',Cap);`;
       const cfgs = new Map(LAY.map(o => [o.id, o.cfg]));
       LAY = clone(base); LAY.forEach(o => { o.cfg = cfgs.get(o.id); });
       const it = item(id); held.it = it;
+      const others = LAY.filter(o => o.on && o.id !== id), xs = others.map(o => [o.x, o.x + o.w]), ys = others.map(o => [o.y, o.y + o.h]);
+      // guide line position in pixels: an edge sits on the panel edge, a centre in the middle of the gap-less box
+      const gpx = (line, u) => Math.max(0, line * u - (line > 0 ? GAP / 2 : 0));
+      let gx = null, gy = null;
       if (kind === 'move') {
-        it.x = Math.max(0, Math.min(COLS - it.w, Math.round((st.l + dx) / cw)));
-        it.y = Math.max(0, Math.round((st.t + dy) / RU));
-        Object.assign(el.style, { left: st.l + dx + 'px', top: Math.max(0, st.t + dy) + 'px' });
+        const fx = (st.l + dx) / cw, fy = Math.max(0, (st.t + dy) / RU);
+        const sx = snapAxis(fx, it.w, xs, COLS, cw), sy = snapAxis(fy, it.h, ys, PAGE, RU);
+        it.x = Math.max(0, Math.min(COLS - it.w, sx ? sx.v : Math.round(fx)));
+        it.y = Math.max(0, sy ? sy.v : Math.round(fy));
+        if (sx) gx = gpx(sx.line, cw); if (sy) gy = gpx(sy.line, RU);
+        // bottom of the page: magnetic, it only gives way when pushed FORCE_PX further
+        const over = (fy + it.h - PAGE) * RU;
+        if (it.y + it.h > PAGE && over < FORCE_PX) { it.y = Math.max(0, PAGE - it.h); gy = gpx(PAGE, RU); }
+        Object.assign(el.style, { left: (sx ? it.x * cw : st.l + dx) + 'px', top: (sy || gy != null ? it.y * RU : Math.max(0, st.t + dy)) + 'px' });
       } else {
         const [mw, mh] = MIN[it.type];
-        it.w = Math.max(mw, Math.min(COLS - it.x, Math.round((st.w + dx + GAP) / cw)));
-        it.h = Math.max(mh, Math.round((st.h + dy + GAP) / RU));
-        Object.assign(el.style, { width: Math.max(mw * cw - GAP, st.w + dx) + 'px', height: Math.max(mh * RU - GAP, st.h + dy) + 'px' });
+        const fr2 = (st.l + st.w + dx + GAP) / cw, fb = (st.t + st.h + dy + GAP) / RU;
+        const sx = snapAxis(fr2, 0, xs, COLS, cw, 'end'), sy = snapAxis(fb, 0, ys, PAGE, RU, 'end');
+        it.w = Math.max(mw, Math.min(COLS - it.x, (sx ? sx.v : Math.round(fr2)) - it.x));
+        it.h = Math.max(mh, (sy ? sy.v : Math.round(fb)) - it.y);
+        if (sx) gx = gpx(sx.line, cw); if (sy) gy = gpx(sy.line, RU);
+        const over = (fb - PAGE) * RU;
+        if (it.y + it.h > PAGE && over < FORCE_PX) { it.h = Math.max(mh, PAGE - it.y); gy = gpx(PAGE, RU); }
+        Object.assign(el.style, { width: (sx ? it.w * cw - GAP : Math.max(mw * cw - GAP, st.w + dx)) + 'px', height: (sy || gy != null ? it.h * RU - GAP : Math.max(mh * RU - GAP, st.h + dy)) + 'px' });
       }
+      showGuide(guideX, gx != null, gx, true); showGuide(guideY, gy != null, gy, false);
       settle(it); apply();
     };
     const up = () => {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-      el.classList.remove('drag'); held = null; settle(); apply(); saveLayout();
+      el.classList.remove('drag'); held = null; showGuide(guideX, false); showGuide(guideY, false); settle(); apply(); saveLayout();
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   }
@@ -1172,12 +1212,14 @@ registerProcessor('cap',Cap);`;
   /* layout presets: panel arrangement, each panel's settings and the analyser settings (not the device, format, FFT or frame rate) */
   const PKEY = 'betteranalyse-layout-presets', PSKIP = new Set(['fftn', 'fpsT', 'target']);
   const userPresets = () => store.get(PKEY, {});
-  const snapshot = () => { const set = {}; for (const k of NKEYS) if (!PSKIP.has(k)) { const el = $(k); set[k] = el.type === 'checkbox' ? el.checked : el.value; } return { lay: clone(LAY), set }; };
+  const snapshot = () => { const set = {}; for (const k of NKEYS) if (!PSKIP.has(k)) { const el = $(k); set[k] = el.type === 'checkbox' ? el.checked : el.value; } return { lay: clone(LAY), set, page: PAGE }; };
   function loadPreset(name) {
     const pr = name === '' ? { lay: clone(DEF), set: DEFSET } : userPresets()[name]; if (!pr) return;
+    PAGE = 0;
     for (const [id, P] of panels) { P.destroy ? P.destroy() : P.el.remove(); delete SEC[id]; } panels.clear();
     LAY = clone(pr.lay).filter(o => STATIC[o.type] || TYPES[o.type]);
     for (const id of Object.keys(STATIC)) if (!LAY.some(o => o.id === id)) LAY.push({ ...DEF.find(o => o.id === id) });
+    settle(); PAGE = pr.page || contentRows(); savePage();
     buildPanels(); settle(); apply(); saveLayout(); chips();
     const set = {}; for (const k in pr.set) if (!PSKIP.has(k)) set[k] = pr.set[k];
     setVals(set);
@@ -1191,6 +1233,7 @@ registerProcessor('cap',Cap);`;
     $('lpSel').value = names.includes(sel) ? sel : ''; $('lpDel').disabled = !$('lpSel').value;
   }
   const lpMsg = t => { $('lpMsg').textContent = t; $('lpMsg').hidden = !t; placeAll(); };
+  $('lpFit').addEventListener('click', () => { PAGE = contentRows(); savePage(); apply(); });
   $('lpSel').addEventListener('change', () => { loadPreset($('lpSel').value); $('lpDel').disabled = !$('lpSel').value; lpMsg(''); });
   $('lpSave').addEventListener('click', () => {
     const name = $('lpName').value.trim(); if (!name) { lpMsg('Type a name first.'); $('lpName').focus(); return; }
