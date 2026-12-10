@@ -75,19 +75,25 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 <div id="sfsetp" class="nset floatwin" hidden>
   <div class="nseth"><b>Sound field settings</b><button id="sfsetx" class="btn sm" type="button">Close</button></div>
-  <fieldset><legend>Correlation</legend>
-    <label class="sel">Integration <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
-  </fieldset>
-  <fieldset><legend>Field</legend>
-    <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
-    <label class="chk"><input type="checkbox" id="sfag" checked>Auto gain (loudest channel)</label>
+  <fieldset><legend>View</legend>
     <label class="chk"><input type="checkbox" id="sf2d">2D view</label>
     <label class="sel">View <select id="sfview" title="3D: drag to turn, double-click to reset"><option value="3d" selected>3D</option><option value="layers">Layers (heights)</option></select></label>
-    <label class="sel">Frequencies <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
-    <label class="sel">Particle size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>
-    <label class="sel">Response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
     <label class="chk"><input type="checkbox" id="sflfe" checked>LFE meter</label>
+  </fieldset>
+  <fieldset><legend>Speakers and particles: level</legend>
+    <label class="sel">Speaker colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
+    <label class="chk" title="Brightness of the speakers and particles follows the loudest channel. Does not change any measurement."><input type="checkbox" id="sfag" checked>Brightness auto gain</label>
+    <label class="sel">Bubble response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
+  </fieldset>
+  <fieldset><legend>Particles: frequencies</legend>
+    <label class="sel">Style <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
+    <label class="sel">Colour <select id="sfpcol"><option value="freq">Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd" selected>Power / dynamics</option></select></label>
+    <label class="sel">Size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>
+    <label class="sel">Width <input type="range" id="sfspr" min="0.3" max="3" step="0.1" value="1"></label>
+  </fieldset>
+  <fieldset><legend>Correlation and balance meters</legend>
+    <label class="sel">Integration <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
   </fieldset>
 </div>
 <div id="layWin" class="floatwin" hidden>
@@ -260,8 +266,8 @@ main:not(.lay) .ehead{cursor:default}
     <div class="ph">
       <h2>Sound field <span id="vg" class="fps num"></span></h2>
       <div class="ctl">
-        <label class="sel">View <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
-        <label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label>
+        <label class="sel">Display <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
+        <label class="chk"><input type="checkbox" id="agc" checked>Lissajous auto gain</label>
         <button id="sfset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
     </div>
@@ -1221,10 +1227,11 @@ if (typeof module !== 'undefined') module.exports = ENG;
   };
   let pSM = [], pOff = 0, pOffT = 0;
   const pLv = db => Math.max(0, Math.min(1, (db + ($('sfag').checked ? pOff : 0) + 54) / 54));
-  const pS = (c, b) => { const D = pDb[c], M = pSM[c]; return spriteRGB(particleColour('pd', 0, 0.82 * pLv(D[b]), Math.max(-1, Math.min(1, (D[b] - M[b]) / 10)))); };
+  const PFC = Array.from({ length: PB }, (_, b) => Math.sqrt(PBF[b] * PBF[b + 1]));
+  const pS = (c, b) => { const D = pDb[c], M = pSM[c]; return spriteRGB(particleColour($('sfpcol').value, PFC[b], 0.82 * pLv(D[b]), Math.max(-1, Math.min(1, (D[b] - M[b]) / 10)))); };
   const PSMF = new Map();
-  const pSF = (key, db) => { let m = PSMF.get(key); if (m == null) m = db; m += (db - m) * 0.03; PSMF.set(key, m); return spriteRGB(particleColour('pd', 0, 0.82 * pLv(db), Math.max(-1, Math.min(1, (db - m) / 10)))); };
-  const pSize = () => +$('sfpsz').value;
+  const pSF = (key, db) => { let m = PSMF.get(key); if (m == null) m = db; m += (db - m) * 0.03; PSMF.set(key, m); return spriteRGB(particleColour($('sfpcol').value, PFC[+key.slice(1)], 0.82 * pLv(db), Math.max(-1, Math.min(1, (db - m) / 10)))); };
+  const pSize = () => +$('sfpsz').value, pSpread = () => +$('sfspr').value;
   // per-channel band levels, 30 times a second (16 small FFTs: light)
   function pAnalyse(now) {
     if (now - pT < 33) return; pT = now;
@@ -1253,7 +1260,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
   function pDraw(g, W, H, cxp, cyp, Rin, sps, mode, now) {
     pAnalyse(now);
     if (!pAcc || pAcc.width !== W || pAcc.height !== H) { pAcc = document.createElement('canvas'); pAcc.width = W; pAcc.height = H; }
-    const a = pAcc.getContext('2d'), lvB = pLv, rnd = Math.random, PSZ = pSize();
+    const a = pAcc.getContext('2d'), lvB = pLv, rnd = Math.random, PSZ = pSize(), SPR2 = pSpread();
     a.globalCompositeOperation = 'destination-out'; a.fillStyle = 'rgba(0,0,0,.28)'; a.fillRect(0, 0, W, H);
     a.globalCompositeOperation = 'lighter';
     const dot = (x, y, spr, s, al) => { s *= PSZ; a.globalAlpha = Math.min(1, 0.5 * al); a.drawImage(spr, x - s, y - s, 2 * s, 2 * s); };
@@ -1262,7 +1269,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
       // one ray per speaker: centre = low, edge = high; each dot is a band, brightness = its level
       for (const sp of ear) { const D = pDb[sp.i]; if (!D) continue;
         for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue;
-          const r = Rin * (0.14 + 0.84 * b / (PB - 1)), an = sp.az + (rnd() - 0.5) * 0.14 * (1.4 - b / PB);
+          const r = Rin * (0.14 + 0.84 * b / (PB - 1)), an = sp.az + (rnd() - 0.5) * 0.14 * (1.4 - b / PB) * SPR2;
           dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, pS(sp.i, b), 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
     } else if (mode === 'clouds') {
       // a small cloud just inside each speaker: its colours are the frequencies that channel sends
@@ -1270,7 +1277,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
         let tot = 0; const w = new Float64Array(PB); for (let b = 0; b < PB; b++) { w[b] = Math.pow(10, D[b] / 10); tot += w[b]; }
         const lvc = lvB(10 * Math.log10(tot + 1e-14)), n = Math.round(22 * lvc); if (!n) continue;
         for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++;
-          const lv = lvB(D[b]), r = sp.top ? Rin * (0.6 + 0.14 * rnd()) : Rin * (0.74 + 0.22 * rnd()), an = sp.az + (rnd() - 0.5) * (sp.top ? 0.35 : 0.5);
+          const lv = lvB(D[b]), r = sp.top ? Rin * Math.max(0.3, 0.67 + (rnd() - 0.5) * 0.14 * SPR2) : Rin * Math.max(0.4, Math.min(0.97, 0.85 + (rnd() - 0.5) * 0.22 * SPR2)), an = sp.az + (rnd() - 0.5) * (sp.top ? 0.35 : 0.5) * SPR2;
           dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, pS(sp.i, b), 2.5 + 5 * lv, 0.2 + 0.7 * lv); } }
     } else {
       // where each frequency sits in the room: energy vector of every band over all speakers
@@ -1278,7 +1285,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
         for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue; const e = Math.pow(10, D[b] / 10) * (sp.top ? 0.7 : 1); tot += e; vx += e * Math.sin(sp.az); vy += e * Math.cos(sp.az); }
         const lv = lvB(10 * Math.log10(tot + 1e-14)); if (lv < 0.04) continue;
         const mag = Math.min(1, Math.hypot(vx, vy) / (tot + 1e-30)), dir = Math.atan2(vx, vy), spread = (1 - mag) * 0.9;
-        for (let k = 0; k < 3; k++) { const an = dir + (rnd() - 0.5) * spread, r = Rin * Math.max(0.04, Math.min(0.97, 0.06 + 0.9 * mag + (rnd() - 0.5) * 0.08));
+        for (let k = 0; k < 3; k++) { const an = dir + (rnd() - 0.5) * spread * SPR2, r = Rin * Math.max(0.04, Math.min(0.97, 0.06 + 0.9 * mag + (rnd() - 0.5) * 0.08 * SPR2));
           dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, pSF('f' + b, 10 * Math.log10(tot + 1e-14)), 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
     }
     a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
@@ -1359,22 +1366,22 @@ if (typeof module !== 'undefined') module.exports = ENG;
   function pDraw3(g, W, H, sps, mode, proj, now) {
     pAnalyse(now);
     if (!pAcc3 || pAcc3.width !== W || pAcc3.height !== H) { pAcc3 = document.createElement('canvas'); pAcc3.width = W; pAcc3.height = H; }
-    const a = pAcc3.getContext('2d'), lvB = pLv, rnd = Math.random, PSZ = pSize();
+    const a = pAcc3.getContext('2d'), lvB = pLv, rnd = Math.random, PSZ = pSize(), SPR2 = pSpread();
     a.globalCompositeOperation = 'destination-out'; a.fillStyle = 'rgba(0,0,0,.28)'; a.fillRect(0, 0, W, H); a.globalCompositeOperation = 'lighter';
     const dot = (p, spr, s, al) => { const z = s * p[2] * 1.1 * PSZ; a.globalAlpha = Math.min(1, 0.5 * al); a.drawImage(spr, p[0] - z, p[1] - z, 2 * z, 2 * z); };
     if (mode === 'rays') {
       for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
-        for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue; dot(proj(sp.az + (rnd() - 0.5) * 0.12, sp.top, 0.12 + 0.8 * b / (PB - 1)), pS(sp.i, b), 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
+        for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue; dot(proj(sp.az + (rnd() - 0.5) * 0.12 * SPR2, sp.top, 0.12 + 0.8 * b / (PB - 1)), pS(sp.i, b), 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
     } else if (mode === 'clouds') {
       for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
         let tot = 0; const w = new Float64Array(PB); for (let b = 0; b < PB; b++) { w[b] = Math.pow(10, D[b] / 10); tot += w[b]; }
         const n = Math.round(22 * lvB(10 * Math.log10(tot + 1e-14)));
-        for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++; dot(proj(sp.az + (rnd() - 0.5) * 0.45, sp.top, 0.72 + 0.2 * rnd()), pS(sp.i, b), 2.5 + 5 * lvB(D[b]), 0.2 + 0.7 * lvB(D[b])); } }
+        for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++; dot(proj(sp.az + (rnd() - 0.5) * 0.45 * SPR2, sp.top, Math.max(0.35, Math.min(0.97, 0.82 + (rnd() - 0.5) * 0.2 * SPR2))), pS(sp.i, b), 2.5 + 5 * lvB(D[b]), 0.2 + 0.7 * lvB(D[b])); } }
     } else {
       for (const top of [false, true]) { const L = sps.filter(s => s.top === top); if (!L.length) continue;
         for (let b = 0; b < PB; b++) { let vx = 0, vy = 0, tot = 0; for (const sp of L) { const D = pDb[sp.i]; if (!D) continue; const e = Math.pow(10, D[b] / 10); tot += e; vx += e * Math.sin(sp.az); vy += e * Math.cos(sp.az); }
           const lv = lvB(10 * Math.log10(tot + 1e-14)); if (lv < 0.04) continue; const mag = Math.min(1, Math.hypot(vx, vy) / (tot + 1e-30)), dir = Math.atan2(vx, vy);
-          for (let k = 0; k < 3; k++) dot(proj(dir + (rnd() - 0.5) * (1 - mag) * 0.9, top, Math.max(0.04, Math.min(0.95, 0.06 + 0.86 * mag + (rnd() - 0.5) * 0.08))), pSF((top ? 't' : 'e') + b, 10 * Math.log10(tot + 1e-14)), 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
+          for (let k = 0; k < 3; k++) dot(proj(dir + (rnd() - 0.5) * (1 - mag) * 0.9 * SPR2, top, Math.max(0.04, Math.min(0.95, 0.06 + 0.86 * mag + (rnd() - 0.5) * 0.08 * SPR2))), pSF((top ? 't' : 'e') + b, 10 * Math.log10(tot + 1e-14)), 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
     }
     a.globalAlpha = 1; a.globalCompositeOperation = 'source-over'; g.drawImage(pAcc3, 0, 0, W, H);
   }
@@ -1762,7 +1769,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpart', 'sfpsz', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpart', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1790,7 +1797,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfag', 'sfpart', 'sfpsz', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfag', 'sfpart', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});

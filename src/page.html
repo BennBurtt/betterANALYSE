@@ -75,19 +75,25 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 <div id="sfsetp" class="nset floatwin" hidden>
   <div class="nseth"><b>Sound field settings</b><button id="sfsetx" class="btn sm" type="button">Close</button></div>
-  <fieldset><legend>Correlation</legend>
-    <label class="sel">Integration <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
-  </fieldset>
-  <fieldset><legend>Field</legend>
-    <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
-    <label class="chk"><input type="checkbox" id="sfag" checked>Auto gain (loudest channel)</label>
+  <fieldset><legend>View</legend>
     <label class="chk"><input type="checkbox" id="sf2d">2D view</label>
     <label class="sel">View <select id="sfview" title="3D: drag to turn, double-click to reset"><option value="3d" selected>3D</option><option value="layers">Layers (heights)</option></select></label>
-    <label class="sel">Frequencies <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
-    <label class="sel">Particle size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>
-    <label class="sel">Response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
     <label class="chk"><input type="checkbox" id="sflfe" checked>LFE meter</label>
+  </fieldset>
+  <fieldset><legend>Speakers and particles: level</legend>
+    <label class="sel">Speaker colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
+    <label class="chk" title="Brightness of the speakers and particles follows the loudest channel. Does not change any measurement."><input type="checkbox" id="sfag" checked>Brightness auto gain</label>
+    <label class="sel">Bubble response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
+  </fieldset>
+  <fieldset><legend>Particles: frequencies</legend>
+    <label class="sel">Style <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
+    <label class="sel">Colour <select id="sfpcol"><option value="freq">Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd" selected>Power / dynamics</option></select></label>
+    <label class="sel">Size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>
+    <label class="sel">Width <input type="range" id="sfspr" min="0.3" max="3" step="0.1" value="1"></label>
+  </fieldset>
+  <fieldset><legend>Correlation and balance meters</legend>
+    <label class="sel">Integration <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
   </fieldset>
 </div>
 <div id="layWin" class="floatwin" hidden>
@@ -260,8 +266,8 @@ main:not(.lay) .ehead{cursor:default}
     <div class="ph">
       <h2>Sound field <span id="vg" class="fps num"></span></h2>
       <div class="ctl">
-        <label class="sel">View <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
-        <label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label>
+        <label class="sel">Display <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
+        <label class="chk"><input type="checkbox" id="agc" checked>Lissajous auto gain</label>
         <button id="sfset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
     </div>
