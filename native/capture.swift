@@ -96,6 +96,7 @@ if let i = args.firstIndex(of: "--uid"), i + 1 < args.count {
 let channels = min(64, inputChannels(device))
 if channels == 0 { fail("device has no input channels", 2) }
 let rate = nominalRate(device)
+if rate <= 0 { fail("device has no valid sample rate", 2) }
 
 // ---- AUHAL input unit
 var gUnit: AudioUnit? = nil
@@ -103,15 +104,49 @@ var gChannels = channels
 let gMaxFrames = 16384
 let gBuffer = UnsafeMutableRawPointer.allocate(byteCount: gMaxFrames * 64 * 4, alignment: 16)
 
+// Lock-free single-producer / single-consumer ring (about 2 s of audio). The Core Audio callback runs on a
+// real-time thread: it must never wait, so it only copies into the ring; a separate thread writes to stdout.
+// If the app stops reading (frozen, busy), whole blocks are dropped instead of blocking the audio thread.
+let gRingBytes = max(1 << 20, Int(rate) * 2 * channels * 4 / (channels * 4) * (channels * 4))
+let gRing = UnsafeMutablePointer<UInt8>.allocate(capacity: gRingBytes)
+let gIdx = UnsafeMutablePointer<Int>.allocate(capacity: 2)   // [0] bytes written (audio thread), [1] bytes read (writer thread)
+gIdx[0] = 0; gIdx[1] = 0
+
 let inputCallback: AURenderCallback = { _, flags, timeStamp, _, frames, _ in
     guard let unit = gUnit, Int(frames) <= gMaxFrames else { return noErr }
     let bytes = Int(frames) * gChannels * 4
     var abl = AudioBufferList(mNumberBuffers: 1,
                               mBuffers: AudioBuffer(mNumberChannels: UInt32(gChannels), mDataByteSize: UInt32(bytes), mData: gBuffer))
     let st = AudioUnitRender(unit, flags, timeStamp, 1, frames, &abl)
-    if st == noErr { fwrite(gBuffer, 1, bytes, stdout); fflush(stdout) }
-    return st
+    if st != noErr { return st }
+    let w = gIdx[0]
+    OSMemoryBarrier()
+    let r = gIdx[1]
+    if bytes > gRingBytes - (w - r) { return noErr }          // ring full: drop this block, never wait
+    let off = w % gRingBytes, first = min(bytes, gRingBytes - off)
+    let src = gBuffer.assumingMemoryBound(to: UInt8.self)
+    memcpy(gRing + off, src, first)
+    if bytes > first { memcpy(gRing, src + first, bytes - first) }
+    OSMemoryBarrier()
+    gIdx[0] = w + bytes
+    return noErr
 }
+
+// writer thread: everything pending in the ring goes to stdout (this one may block, the audio thread never does)
+Thread {
+    while true {
+        let w = gIdx[0]
+        OSMemoryBarrier()
+        let r = gIdx[1]
+        if w == r { usleep(2000); continue }
+        let n = w - r, off = r % gRingBytes, first = min(n, gRingBytes - off)
+        fwrite(gRing + off, 1, first, stdout)
+        if n > first { fwrite(gRing, 1, n - first, stdout) }
+        fflush(stdout)
+        OSMemoryBarrier()
+        gIdx[1] = r + n
+    }
+}.start()
 
 var desc = AudioComponentDescription(componentType: kAudioUnitType_Output, componentSubType: kAudioUnitSubType_HALOutput,
                                      componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
@@ -152,6 +187,20 @@ fputs(header, stdout)
 fflush(stdout)
 
 if AudioOutputUnitStart(au) != noErr { fail("start failed", 3) }
+
+// stop cleanly (the app shows the reason and reconnects) if the device goes away or its sample rate changes
+var aliveAddr = addr(kAudioDevicePropertyDeviceIsAlive)
+_ = AudioObjectAddPropertyListenerBlock(device, &aliveAddr, DispatchQueue.main) { _, _ in
+    var alive: UInt32 = 1
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    var a = addr(kAudioDevicePropertyDeviceIsAlive)
+    let s2 = AudioObjectGetPropertyData(device, &a, 0, nil, &size, &alive)
+    if s2 != noErr || alive == 0 { fail("device disconnected", 4) }
+}
+var rateAddr = addr(kAudioDevicePropertyNominalSampleRate)
+_ = AudioObjectAddPropertyListenerBlock(device, &rateAddr, DispatchQueue.main) { _, _ in
+    if nominalRate(device) != rate { fail("sample rate changed", 5) }
+}
 
 // quit when the app closes our stdin
 DispatchQueue.global().async {

@@ -35,17 +35,17 @@ ipcMain.handle('start', (event, uid) => new Promise(resolve => {
     if (!header) {
       const i = pending.indexOf(10);
       if (i < 0) return;
-      header = JSON.parse(pending.subarray(0, i).toString());
+      try { header = JSON.parse(pending.subarray(0, i).toString()); } catch (e) { resolve({ error: 'unreadable answer from the capture helper' }); stopCapture(); return; }
       frameBytes = header.channels * 4;
       pending = pending.subarray(i + 1);
       resolve(header);
     }
     const n = Math.floor(pending.length / frameBytes) * frameBytes;
-    if (n > 0) { event.sender.send('pcm', pending.subarray(0, n)); pending = pending.subarray(n); }
+    if (n > 0) { if (!event.sender.isDestroyed()) event.sender.send('pcm', pending.subarray(0, n)); pending = pending.subarray(n); }
   });
   me.stderr.on('data', d => { err += d; });
   me.on('error', e => { if (!header) resolve({ error: String(e) }); });
-  me.on('exit', code => { if (!header) resolve({ error: err.trim() || 'capture exited ' + code }); else if (me === child) event.sender.send('cap-exit', err.trim()); });
+  me.on('exit', code => { if (!header) resolve({ error: err.trim() || 'capture exited ' + code }); else if (me === child && !event.sender.isDestroyed()) event.sender.send('cap-exit', err.trim()); });
 }));
 
 ipcMain.handle('stop', () => stopCapture());

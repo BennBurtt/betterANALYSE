@@ -245,6 +245,8 @@
     if (anaPos < N - hop) anaPos = N - hop;
     if (total - anaPos > fs * 0.5) anaPos = total - hop;
     let n = 0;
+    // at most 8 analyses per frame: if the Mac falls behind, skip ahead instead of piling up work
+    if (total - anaPos > hop * 8) anaPos = total - hop * 8;
     while (anaPos + hop <= total) { anaPos += hop; analyze(anaPos, hop / fs); n++; }
     return n;
   }
@@ -264,7 +266,7 @@
       for (let k = 0; k < nb; k++) smM[k] += (10 * Math.log10(pL[k] + pR[k] + 1e-20) - smM[k]) * a;
       if (lowOK) for (let k = 0; k < nbl; k++) smL[k] += (10 * Math.log10(lpL[k] + lpR[k] + 1e-20) - smL[k]) * a; }
     nebFresh = true;
-    for (const p of panels.values()) if (p.analyze) p.analyze(end, dt);
+    for (const p of panels.values()) if (p.analyze) { try { p.analyze(end, dt); } catch (e) { console.error(e); } }
   }
 
   /* ================= Canvas helpers ================= */
@@ -1139,7 +1141,14 @@
     if (!pick) { status('No audio input device found.', true); return true; }
     sel.value = pick.uid;
     window.native.onPcm(u8 => { const f = new Float32Array(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength)); onFrames(f, devCh); });
-    window.native.onExit(m => status('Audio input stopped' + (m ? ': ' + m : '.'), true));
+    // the helper stops if the device disappears or changes sample rate: restart it as soon as the device is back
+    let retry = null;
+    window.native.onExit(m => {
+      status('Audio input stopped' + (m ? ': ' + m : '.') + ' Reconnecting…', true);
+      clearTimeout(retry);
+      const again = async () => { const l = await window.native.devices(); if (l && l.some(d => d.uid === sel.value)) { status(''); startNative(sel.value); } else retry = setTimeout(again, 2000); };
+      retry = setTimeout(again, m && /rate/.test(m) ? 300 : 1500);
+    });
     sel.onchange = () => startNative(sel.value);
     await startNative(pick.uid);
     return true;
@@ -1295,15 +1304,15 @@ registerProcessor('cap',Cap);`;
   let last = performance.now(), acc = 0, pending = false, dirty = true;
   const ro = new ResizeObserver(() => { dirty = true; }); ro.observe(document.querySelector('main'));
   function frame(now) {
+    requestAnimationFrame(frame); // scheduled first: an error in one frame can never stop the display
     const dms = now - last; last = now;
-    if (pump()) pending = true;
+    try { if (pump()) pending = true; } catch (e) { console.error(e); }
     const target = +$('fpsT').value, iv = target ? 1000 / target : 0;
     acc += dms;
     if (!iv || acc >= iv - 0.5) {
       acc = iv ? Math.min(Math.max(acc - iv, 0), iv) : 0;
-      if (pending || dirty) { render(pending, now); pending = false; dirty = false; }
+      if (pending || dirty) { try { render(pending, now); } catch (e) { console.error(e); } pending = false; dirty = false; }
     }
-    requestAnimationFrame(frame);
   }
 
   /* ================= Layout: show, move, resize, add and remove panels ================= */
