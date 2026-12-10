@@ -1,4 +1,4 @@
-# Assemble src/page.html + src/engine.js + src/ui.js en une seule page : app/index.html
+# Builds the single page app/index.html from src/page.html, src/engine.js, src/ui.js and src/presets.js
 import pathlib
 d = pathlib.Path(__file__).parent
 page = (d / 'page.html').read_text()

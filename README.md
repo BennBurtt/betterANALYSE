@@ -1,10 +1,18 @@
 # ibetterANALYSE
 
-Analyseur stéréo pour le mixage : panorama par fréquence (vue « nebula »), spectre L/R et M/S, spectrogramme, vectorscope, corrélation globale et par tiers d'octave, loudness BS.1770-4 / EBU R128 avec true peak et normes de livraison (EBU, ATSC, Netflix, Disney+, Prime Video, musique). Disposition libre des panneaux.
+Real-time multichannel audio analyser for macOS, by Benjamin Martin ([benjaminmartin.fr](https://benjaminmartin.fr)). Version V01.1.
 
-## Compiler l'appli sur Mac (Apple Silicon)
+Panorama by frequency, spectrum (L/R and M/S), spectrogram, sound field (2D, 3D, layers) with correlation and balance, and ITU-R BS.1770-4 / EBU R128 loudness with true peak and delivery targets (EBU, ATSC, Netflix, Disney+, Prime Video, music). Formats from 2.0 to 9.1.6, free panel layout and presets.
 
-Il faut (une seule fois) Node.js (`brew install node`) et les outils de compilation d'Apple (`xcode-select --install`), qui servent à compiler le petit module natif lisant toutes les voies de la carte son (Chromium s'arrête à deux voies).
+## Download
+
+Ready-made apps (Universal, Apple Silicon, Intel) are attached to each Release, or built on demand: **Actions** tab > **Build macOS apps** > **Run workflow**; the zipped apps appear at the bottom of the finished run. Publishing a Release also builds them and attaches the zips.
+
+The apps are not notarised: on first launch, open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+## Build on a Mac
+
+Needed once: Node.js (`brew install node`) and Apple's command line tools (`xcode-select --install`), used to compile the small native module that reads every channel of the audio interface (Chromium itself stops at two channels).
 
 ```sh
 git clone https://github.com/BennBurtt/betteranalyse.git
@@ -15,35 +23,33 @@ npm run install-app
 open /Applications/ibetterANALYSE.app
 ```
 
-Au premier lancement, macOS demande l'accès au micro : accepte, c'est ce qui permet de lire BlackHole.
+- `npm run build`: Apple Silicon app. `npm run build-intel`: Intel. `npm run build-universal`: one app for both. Results go to `dist/`.
+- Update later: `git pull && npm install && npm run build && npm run install-app`
+- Run without packaging: `npm start`
 
-Mettre à jour plus tard : `git pull && npm install && npm run build && npm run install-app`
+On first launch macOS asks for microphone access: allow it, it is what lets the app read the audio input.
 
-Tester sans compiler : `npm start`
+## Analysing a DAW mix
 
-## Versions Intel et Universal
+1. Install BlackHole 16ch (Existential Audio), or use your interface's inputs.
+2. Send the mix to it, for example with a multi-output device (your monitors + BlackHole) in Audio MIDI Setup, or an output bus in the DAW.
+3. Pick the device in the list at the top left of ibetterANALYSE; the choice is remembered.
 
-- Sur le Mac : `npm run build-intel` (Mac Intel) ou `npm run build-universal` (Intel + Apple Silicon dans une seule app), résultat dans `dist/`.
-- Sur GitHub, sans rien installer : onglet **Actions** > **Build macOS apps** > **Run workflow**. Au bout de quelques minutes, les trois apps zippées (Apple Silicon, Intel, Universal) sont téléchargeables en bas de la page du build. Pousser une étiquette `v1.1.0` crée aussi une Release avec les trois zips.
+## Project layout
 
-## Brancher la DAW
+- `app/index.html`: the whole interface (one page, also opens in Chrome in stereo).
+- `src/`: sources of that page: `engine.js` (FFT, loudness, true peak), `ui.js` (display), `page.html` (layout), `presets.js` (built-in presets). After a change, `npm run page` rebuilds `app/index.html`.
+- `main.js`: the app window (Electron); `preload.js`: the bridge to the native module.
+- `native/capture.swift`: Core Audio module that reads every channel of an input (up to 64), built by `npm run helper` for Apple Silicon and Intel.
+- `tools/make_presets.py`: regenerates `src/presets.js`.
+- `.github/workflows/build.yml`: builds the three apps on GitHub.
 
-1. Installe BlackHole 2ch (Existential Audio).
-2. Dans Configuration audio et MIDI, crée un périphérique à sorties multiples (tes écoutes + BlackHole) et choisis-le comme sortie de la DAW.
-3. ibetterANALYSE écoute l'entrée dès l'ouverture : choisis BlackHole 2ch dans la liste en haut (le choix est retenu).
+## Formats and measurement sources
 
-## Organisation
+- Formats 2.0 to 9.1.6; channel order ITU-R / SMPTE by default (the Dolby Atmos renderer output order), Film / Pro Tools or DTS.
+- L/R downmix (Panorama, "L/R downmix" sources): Lo = L + 0.707·C + 0.707·Ls, Ro = R + 0.707·C + 0.707·Rs (ITU-R BS.775, Dolby Lo/Ro), LFE excluded; formats above 5.1 are first folded to 5.1.
+- 5.1 fold-down: Ls = Lss + Lrs, Rs = Rss + Rrs (Dolby standard 7.1 to 5.1 downmix). Wides and heights: approximation (−3 dB to the same side), since the Dolby renderer re-renders spatially and publishes no fixed matrix.
+- Loudness: BS.1770-4, L/R/C × 1.0, surrounds × 1.41, LFE excluded; above 5.1, loudness and true peak are measured on the 5.1 fold-down, as Atmos loudness is measured on a 5.1 re-render.
+- Sound field particles: optional equal-loudness weighting (ISO 226:2003 contours averaged over 76 to 85 phon).
 
-- `app/index.html` : l'appli complète (une seule page, s'ouvre aussi dans Chrome).
-- `src/` : les sources de cette page. `engine.js` (FFT, loudness, true peak), `ui.js` (affichage), `page.html` (mise en page). Après une modification : `npm run page` reconstruit `app/index.html`.
-- `main.js` : la fenêtre de l'appli (Electron) ; `preload.js` : le pont vers le module natif.
-- `native/capture.swift` : module natif Core Audio, lit toutes les voies d'une entrée (jusqu'à 64), compilé par `npm run helper`.
-
-## Formats et sources des calculs
-
-- Formats 2.0 à 9.1.6, ordre ITU-R / SMPTE par défaut (ordre de sortie du renderer Dolby Atmos), Film / Pro Tools ou DTS.
-- Downmix L/R (panorama, sources « L/R downmix ») : Lo = L + 0,707·C + 0,707·Ls, Ro = R + 0,707·C + 0,707·Rs (ITU-R BS.775, Lo/Ro Dolby), LFE exclu ; les formats au-delà du 5.1 sont d'abord ramenés en 5.1.
-- Repli en 5.1 : Ls = Lss + Lrs, Rs = Rss + Rrs (downmix « standard » Dolby 7.1 → 5.1). Larges et hauteurs : approximation (−3 dB vers la voie de même côté), le renderer Dolby faisant un re-rendu spatial sans matrice publiée.
-- Loudness : BS.1770-4, L/R/C ×1,0, surrounds ×1,41, LFE exclu ; au-delà du 5.1, mesure (et true peak) sur le repli 5.1, comme la mesure Atmos sur re-rendu 5.1.
-
-Limite connue : le loudness intégré porte sur tout le programme. Netflix, Disney+ et Prime Video mesurent le dialogue seul (porte Dialogue Intelligence) ; pour une livraison, confirmer avec Insight 2 (cible Netflix) ou NUGEN VisLM.
+Known limit: integrated loudness gates on the whole programme. Netflix and Disney+ measure dialogue only (Dialogue Intelligence gating); for those deliveries, confirm with a dialogue-gated meter.

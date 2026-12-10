@@ -302,8 +302,8 @@
   const rainbowX = (g, x0, pw) => { const rb = g.createLinearGradient(x0, 0, x0 + pw, 0); for (let i = 0; i <= 20; i++) rb.addColorStop(i / 20, `rgb(${hueAt(i / 20).join(',')})`); return rb; };
   const panels = new Map(); // instance panels (spectrum, spectrogram, correlation)
 
-  /* ---------- Nebula : fréquence verticale, panoramique horizontal ---------- */
-  /* Nebula, after FLUX:: MiRA's spatial spectrogram: for every frequency a particle placed by the L/R level
+  /* ---------- Panorama: frequency vertical, stereo position horizontal ---------- */
+  /* Panorama: for every frequency a particle placed by the L/R level
      difference (dB, clamped to ±Focus); each frame is added onto the previous ones, which are blurred and dimmed. */
   const cNeb = $('cNeb'), cNebO = $('cNebO');
   const nebGeo = (W, H) => ({ x0: 34, y0: 22, pw: W - 68, ph: H - 32 });
@@ -644,7 +644,7 @@
     return P;
   }
 
-  /* ================= Sound field (after iZotope Insight's Sound Field) + Lissajous ================= */
+  /* ================= Sound field + Lissajous ================= */
   const cVec = $('cVec'), cVecO = $('cVecO'); let vgain = 1, sfKey = '';
   function sfSpeakers() { return chNames.filter(n => n !== 'LFE' && n in AZ && (C1s('sftop') || !TOP.has(n))).map(n => ({ n, az: AZ[n] * Math.PI / 180, top: TOP.has(n), i: chIdx(n) })); }
   // fixed display choices (only the useful ones are settings)
@@ -658,7 +658,7 @@
     if (db >= p.db || now - p.t > hold * 1000) { p.db = db; p.t = now; }
     return p.db;
   }
-  /* ---- Sound field particles (prototype): what frequencies each channel sends, Nebula-style dots and clouds ---- */
+  /* ---- Sound field particles (prototype): what frequencies each channel sends, dots and clouds like the Panorama ---- */
   const PB = 28, PF0 = 30, PF1 = 16000, PN = 2048;
   const PBF = Array.from({ length: PB + 1 }, (_, i) => PF0 * Math.pow(PF1 / PF0, i / PB)); // band edges
   /* equal-loudness weighting (ISO 226:2003 normal equal-loudness-level contours, 20 Hz–12.5 kHz): each band is shown

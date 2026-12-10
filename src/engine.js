@@ -1,4 +1,4 @@
-/* Moteur d'analyse : FFT stéréo, pan par bin, corrélation, loudness BS.1770 / R128, true peak 4x */
+/* Analysis engine: stereo FFT, pan per bin, correlation, BS.1770 / R128 loudness, 4x true peak */
 var ENG = (function () {
   'use strict';
 
@@ -25,7 +25,7 @@ var ENG = (function () {
     };
   }
 
-  /* ---------- Spectre stéréo : une seule FFT pour L et R (z = L + iR) ---------- */
+  /* ---------- Stereo spectrum: one FFT for L and R (z = L + iR) ---------- */
   function StereoSpectrum(N, fs) {
     this.N = N; this.fs = fs; this.nb = N / 2 + 1; this.df = fs / N;
     this.fft = makeFFT(N);
@@ -36,7 +36,7 @@ var ENG = (function () {
       this.win[n] = 0.35875 - 0.48829 * Math.cos(p) + 0.14128 * Math.cos(2 * p) - 0.01168 * Math.cos(3 * p);
       ws += this.win[n];
     }
-    this.scale = 2 / ws; // un sinus pleine échelle centré sur un bin lit 1.0 (0 dBFS)
+    this.scale = 2 / ws; // a full-scale sine centred on a bin reads 1.0 (0 dBFS)
     this.re = new Float64Array(N); this.im = new Float64Array(N);
     this.Lr = new Float64Array(this.nb); this.Li = new Float64Array(this.nb);
     this.Rr = new Float64Array(this.nb); this.Ri = new Float64Array(this.nb);
@@ -54,7 +54,7 @@ var ENG = (function () {
   // position panoramique d'un bin : -1 = gauche, 0 = centre, +1 = droite (loi d'amplitude)
   function panOf(magL, magR) { return Math.atan2(magR, magL) * 4 / Math.PI - 1; }
 
-  /* ---------- Biquad (forme directe II transposée) ---------- */
+  /* ---------- Biquad (transposed direct form II) ---------- */
   function Biquad(c) { this.b0 = c[0]; this.b1 = c[1]; this.b2 = c[2]; this.a1 = c[3]; this.a2 = c[4]; this.z1 = 0; this.z2 = 0; }
   Biquad.prototype.run = function (x) {
     var y = this.b0 * x + this.z1;
@@ -62,7 +62,7 @@ var ENG = (function () {
     this.z2 = this.b2 * x - this.a2 * y;
     return y;
   };
-  // Pondération K (BS.1770) recalculée pour toute fréquence d'échantillonnage (formulation De Man)
+  // K-weighting (BS.1770) recomputed for any sample rate (De Man formulation)
   function kWeighting(fs) {
     var f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
     var K = Math.tan(Math.PI * f0 / fs), Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, 0.4996667741545416);
@@ -74,16 +74,16 @@ var ENG = (function () {
     return [s1, s2];
   }
 
-  /* ---------- True peak : suréchantillonnage x4 par sinus cardinal fenêtré ---------- */
+  /* ---------- True peak: 4x oversampling with a windowed sinc ---------- */
   var TP_HALF = 8, TP_TAPS = 16;
   var TP_KER = (function () {
     var ks = [];
     for (var ph = 1; ph < 4; ph++) {
       var f = ph / 4, k = new Float64Array(TP_TAPS), s = 0;
       for (var j = 0; j < TP_TAPS; j++) {
-        var t = (j - TP_HALF + 1) - f; // distance entre l'échantillon j et le point interpolé
+        var t = (j - TP_HALF + 1) - f; // distance between sample j and the interpolated point
         var sinc = t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t);
-        var u = t / (TP_HALF + 0.5); // fenêtre de Kaiser approchée par Blackman étirée
+        var u = t / (TP_HALF + 0.5); // Kaiser-like window approximated by a stretched Blackman
         var win = Math.abs(u) >= 1 ? 0 : 0.42 + 0.5 * Math.cos(Math.PI * u) + 0.08 * Math.cos(2 * Math.PI * u);
         k[j] = sinc * win; s += k[j];
       }
@@ -97,7 +97,7 @@ var ENG = (function () {
     var b = this.buf; b[this.pos] = x; this.pos = (this.pos + 1) % TP_TAPS;
     var ax = Math.abs(x); if (ax > this.smax) this.smax = ax;
     if (ax > this.max) this.max = ax;
-    // point interpolé entre l'échantillon (TP_HALF-1) et TP_HALF de la fenêtre
+    // interpolated point between samples (TP_HALF-1) and TP_HALF of the window
     for (var p = 0; p < 3; p++) {
       var k = TP_KER[p], acc = 0;
       for (var j = 0; j < TP_TAPS; j++) acc += b[(this.pos + j) % TP_TAPS] * k[j];
@@ -105,7 +105,7 @@ var ENG = (function () {
     }
   };
 
-  /* ---------- Loudness : momentané 400 ms, court terme 3 s, intégré à double porte, LRA ---------- */
+  /* ---------- Loudness: momentary 400 ms, short term 3 s, integrated with two gates, LRA ---------- */
   // weights: BS.1770 channel weight per measured channel (1.0 for L/R/C, 1.41 for surrounds); LFE is never passed in
   function Loudness(fs, weights) {
     this.fs = fs; this.sub = Math.round(fs / 10); this.w = weights || [1, 1];
@@ -149,7 +149,7 @@ var ENG = (function () {
     if (s.length === 30) {
       var t = 0; for (var i = 0; i < 30; i++) t += s[i];
       t /= 30; this.S = lufs(t);
-      if (this.nSub % 10 === 0) { this.st.push(t); this.range(); } // blocs LRA toutes les secondes
+      if (this.nSub % 10 === 0) { this.st.push(t); this.range(); } // LRA blocks every second
     } else this.S = -Infinity;
     this.hist.push([this.M, this.S]); if (this.hist.length > 600) this.hist.shift();
   };
@@ -172,7 +172,7 @@ var ENG = (function () {
     this.LRA = q(0.95) - q(0.10);
   };
 
-  /* ---------- Corrélation et balance globales (lissage ~300 ms) ---------- */
+  /* ---------- Overall correlation and balance (about 300 ms smoothing) ---------- */
   function Correlation(fs) { this.fs = fs; this.lr = 0; this.ll = 0; this.rr = 0; this.value = 1; this.balance = 0; }
   Correlation.prototype.push = function (L, R) {
     var a = Math.exp(-L.length / ((this.tau || 0.3) * this.fs)), lr = 0, ll = 0, rr = 0;

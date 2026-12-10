@@ -2,7 +2,7 @@
   "name": "betteranalyse",
   "productName": "ibetterANALYSE",
   "version": "1.1.0",
-  "description": "Analyseur stéréo : panorama par fréquence, spectre, spectrogramme, vectorscope, corrélation, loudness",
+  "description": "Real-time multichannel audio analyser for macOS: panorama by frequency, spectrum, spectrogram, sound field, correlation, loudness",
   "main": "main.js",
   "private": true,
   "scripts": {
