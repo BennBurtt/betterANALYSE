@@ -1,6 +1,6 @@
 {
   "name": "betteranalyse",
-  "productName": "betterANALYSE",
+  "productName": "ibetterANALYSE",
   "version": "0.1.0",
   "description": "Analyseur stéréo : panorama par fréquence, spectre, spectrogramme, vectorscope, corrélation, loudness",
   "main": "main.js",
@@ -8,8 +8,8 @@
   "scripts": {
     "start": "npm run helper && electron .",
     "page": "python3 src/build.py",
-    "build": "npm run helper && electron-packager . betterANALYSE --platform=darwin --arch=arm64 --out=dist --overwrite --app-bundle-id=fr.benjaminmartin.betteranalyse --extend-info=build/Info.plist --extra-resource=build/bin/capture --ignore='^/(dist|src|build|native)$' && codesign --force --deep --sign - dist/betterANALYSE-darwin-arm64/betterANALYSE.app",
-    "install-app": "rm -rf /Applications/betterANALYSE.app && cp -R dist/betterANALYSE-darwin-arm64/betterANALYSE.app /Applications/",
+    "build": "npm run helper && electron-packager . ibetterANALYSE --platform=darwin --arch=arm64 --out=dist --overwrite --app-bundle-id=fr.benjaminmartin.ibetteranalyse --extend-info=build/Info.plist --extra-resource=build/bin/capture --ignore='^/(dist|src|build|native)$' && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-arm64/ibetterANALYSE.app",
+    "install-app": "rm -rf /Applications/ibetterANALYSE.app && cp -R dist/ibetterANALYSE-darwin-arm64/ibetterANALYSE.app /Applications/",
     "helper": "mkdir -p build/bin && swiftc -O -swift-version 5 native/capture.swift -o build/bin/capture"
   },
   "devDependencies": {

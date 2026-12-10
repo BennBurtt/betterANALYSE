@@ -1,4 +1,4 @@
-# betterANALYSE
+# ibetterANALYSE
 
 Analyseur stéréo pour le mixage : panorama par fréquence (vue « nebula »), spectre L/R et M/S, spectrogramme, vectorscope, corrélation globale et par tiers d'octave, loudness BS.1770-4 / EBU R128 avec true peak et normes de livraison (EBU, ATSC, Netflix, Disney+, Prime Video, musique). Disposition libre des panneaux.
 
@@ -12,7 +12,7 @@ cd betteranalyse
 npm install
 npm run build
 npm run install-app
-open /Applications/betterANALYSE.app
+open /Applications/ibetterANALYSE.app
 ```
 
 Au premier lancement, macOS demande l'accès au micro : accepte, c'est ce qui permet de lire BlackHole.
@@ -25,7 +25,7 @@ Tester sans compiler : `npm start`
 
 1. Installe BlackHole 2ch (Existential Audio).
 2. Dans Configuration audio et MIDI, crée un périphérique à sorties multiples (tes écoutes + BlackHole) et choisis-le comme sortie de la DAW.
-3. betterANALYSE écoute l'entrée dès l'ouverture : choisis BlackHole 2ch dans la liste en haut (le choix est retenu).
+3. ibetterANALYSE écoute l'entrée dès l'ouverture : choisis BlackHole 2ch dans la liste en haut (le choix est retenu).
 
 ## Organisation
 

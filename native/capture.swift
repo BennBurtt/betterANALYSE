@@ -1,4 +1,4 @@
-// betterANALYSE capture helper: reads every input channel of a Core Audio device (up to 64)
+// ibetterANALYSE capture helper: reads every input channel of a Core Audio device (up to 64)
 // and writes interleaved float32 frames to stdout, after one JSON header line.
 //   capture --list          JSON list of input devices
 //   capture --uid <UID>     capture that device (default input device if absent)

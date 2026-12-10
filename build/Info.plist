@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>betterANALYSE lit l'entrée audio (par exemple BlackHole) pour analyser le son de ta DAW.</string>
+  <string>ibetterANALYSE lit l'entrée audio (par exemple BlackHole) pour analyser le son de ta DAW.</string>
 </dict>
 </plist>
