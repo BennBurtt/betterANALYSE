@@ -175,7 +175,7 @@ var ENG = (function () {
   /* ---------- Corrélation et balance globales (lissage ~300 ms) ---------- */
   function Correlation(fs) { this.fs = fs; this.lr = 0; this.ll = 0; this.rr = 0; this.value = 1; this.balance = 0; }
   Correlation.prototype.push = function (L, R) {
-    var a = Math.exp(-L.length / (0.3 * this.fs)), lr = 0, ll = 0, rr = 0;
+    var a = Math.exp(-L.length / ((this.tau || 0.3) * this.fs)), lr = 0, ll = 0, rr = 0;
     for (var i = 0; i < L.length; i++) { lr += L[i] * R[i]; ll += L[i] * L[i]; rr += R[i] * R[i]; }
     this.lr = this.lr * a + lr; this.ll = this.ll * a + ll; this.rr = this.rr * a + rr;
     var d = Math.sqrt(this.ll * this.rr);

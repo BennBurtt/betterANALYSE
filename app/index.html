@@ -62,14 +62,50 @@ input[type=range]{accent-color:var(--l);width:120px}
     <label class="sel">FFT <select id="fftn"><option>4096</option><option selected>8192</option><option>16384</option></select></label>
     <label class="sel">Frame rate <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
     <button id="reset" class="btn" type="button">Reset</button>
+    <button id="matBtn" class="btn" type="button" aria-pressed="false">Matrix</button>
     <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
   </div>
 </header>
+<div id="matWin" class="floatwin matwin" hidden>
+  <div class="nseth"><b>Input matrix</b><button id="matX" class="btn sm" type="button">Close</button></div>
+  <p class="mhelp">Rows: device inputs. Columns: channels of the format. Click a cell to route at 0 dB or cut it, double-click to set its level.</p>
+  <div class="mscroll"><table id="matT" class="mat"></table></div>
+  <div class="fwrow"><button id="matId" class="btn sm" type="button">One to one</button><button id="matClr" class="btn sm" type="button">Clear</button><span id="matInfo" class="mhelp"></span></div>
+</div>
+<div id="sfsetp" class="nset floatwin" hidden>
+  <div class="nseth"><b>Sound field settings</b><button id="sfsetx" class="btn sm" type="button">Close</button></div>
+  <fieldset><legend>Field</legend>
+    <label class="sel">Range <select id="sfrng"><option value="30">30 dB</option><option value="40" selected>40 dB</option><option value="60">60 dB</option></select></label>
+    <label class="sel">Response <select id="sfresp"><option value="0.1">Fast (100 ms)</option><option value="0.3" selected>Medium (300 ms)</option><option value="1">Slow (1 s)</option><option value="3">Very slow (3 s)</option></select></label>
+    <label class="sel">Lobe width <select id="sflobe"><option value="12">Narrow</option><option value="6" selected>Medium</option><option value="3">Wide</option></select></label>
+    <label class="chk"><input type="checkbox" id="sffill" checked>Fill shape</label>
+    <label class="chk"><input type="checkbox" id="sfbal" checked>Balance point</label>
+    <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
+  </fieldset>
+  <fieldset><legend>Channel meters</legend>
+    <label class="sel">Meter range <select id="sfmrng"><option value="40">40 dB</option><option value="60" selected>60 dB</option><option value="80">80 dB</option></select></label>
+    <label class="sel">Peak hold <select id="sfpk"><option value="0">Off</option><option value="1">1 s</option><option value="3" selected>3 s</option><option value="1e9">Infinite</option></select></label>
+    <label class="chk"><input type="checkbox" id="sflfe" checked>LFE meter</label>
+  </fieldset>
+  <fieldset><legend>Lissajous</legend>
+    <label class="sel">Persistence <input type="range" id="sfpers" min="0" max="0.95" step="0.05" value="0.7"></label>
+    <label class="sel">Dot size <select id="sfdot"><option value="1">Small</option><option value="1.5" selected>Medium</option><option value="2.5">Large</option></select></label>
+    <label class="sel">Points <select id="sfpts"><option value="512">512</option><option value="1024" selected>1024</option><option value="2048">2048</option><option value="4096">4096</option></select></label>
+  </fieldset>
+  <fieldset><legend>Meters</legend>
+    <label class="sel">Correlation time <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
+    <label class="sel">Balance range <select id="sfbr"><option value="6">±6 dB</option><option value="12" selected>±12 dB</option><option value="24">±24 dB</option></select></label>
+  </fieldset>
+  <fieldset><legend>Display</legend>
+    <label class="chk"><input type="checkbox" id="sfrings" checked>dB rings</label>
+    <label class="chk"><input type="checkbox" id="sflab" checked>Speaker labels</label>
+  </fieldset>
+</div>
 <div id="layWin" class="floatwin" hidden>
   <div class="fwh"><b>Layout</b><button id="layDone" class="btn sm" type="button">Done</button></div>
   <p class="fwn">Drag a panel by its bar, resize it from the bottom-right corner.</p>
   <div id="layChips" class="chips"></div>
-  <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button><button class="btn sm" type="button" data-add="bc">Correlation</button></div>
+  <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button></div>
   <button id="layReset" class="btn sm" type="button">Default layout</button>
 </div>
 <div class="info">
@@ -78,6 +114,16 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 
 <style>
+.floatwin.matwin{width:auto;max-width:calc(100vw - 16px)}
+.mhelp{margin:0;font-size:13px;color:var(--dim);max-width:520px}
+.mscroll{overflow:auto;max-height:calc(100vh - 190px)}
+table.mat{border-collapse:separate;border-spacing:2px;font:600 12px "Barlow Semi Condensed","Arial Narrow",sans-serif}
+table.mat th{color:var(--dim);font-weight:600;padding:2px 4px;white-space:nowrap;position:sticky;background:#0d1219}
+table.mat thead th{top:0;z-index:1}table.mat tbody th{left:0;text-align:right}
+table.mat td{width:34px;height:26px;min-width:34px;text-align:center;border-radius:4px;background:#17202b;color:#05131b;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums}
+table.mat td.on{background:var(--l)}table.mat td.on.low{background:#2b8fb8}table.mat td.on.hot{background:var(--warn)}
+table.mat td:hover{outline:1px solid #8fa3b8}
+table.mat td input{width:32px;height:22px;border:0;border-radius:3px;text-align:center;font:inherit;padding:0;background:#fff;color:#000}
 .floatwin{position:fixed;z-index:50;width:300px;max-height:calc(100vh - 16px);overflow:auto;display:grid;gap:10px;align-content:start;background:#0d1219;border:1px solid #2f3e50;border-radius:8px;padding:10px 12px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
 .fwh{display:flex;justify-content:space-between;align-items:center;font:600 15px "Barlow Semi Condensed","Arial Narrow",sans-serif}
 .fwn{margin:0;font-size:13px;color:var(--dim)}
@@ -210,6 +256,7 @@ main:not(.lay) .ehead{cursor:default}
       <div class="ctl">
         <label class="sel">View <select id="sfm"><option value="field" selected>Sound field</option><option value="liss">Lissajous L/R</option></select></label>
         <label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label>
+        <button id="sfset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
     </div>
     <div class="fig"><canvas id="cVec" role="img" aria-label="Sound field"></canvas><canvas id="cVecO" class="ov" aria-hidden="true"></canvas></div>
@@ -292,13 +339,7 @@ main:not(.lay) .ehead{cursor:default}
     </div>
   </section>
 </template>
-<template id="t-bc">
-  <section class="pan bc">
-    <div class="ph"><h2>Correlation per 1/3 octave</h2><div class="ctl"><label class="sel">Source <select class="src"></select></label></div></div>
-    <div class="fig"><canvas class="dyn"></canvas><canvas class="ov" aria-hidden="true"></canvas></div>
-    <p class="leg"><span><i class="sw" style="background:var(--ok)"></i>0.3 to +1</span><span><i class="sw" style="background:var(--warn)"></i>0 to 0.3</span><span><i class="sw anti"></i>Out of phase</span><span><i class="sw" style="background:var(--grid)"></i>No signal</span></p>
-  </section>
-</template>
+
 
 
 <script>
@@ -479,7 +520,7 @@ var ENG = (function () {
   /* ---------- Corrélation et balance globales (lissage ~300 ms) ---------- */
   function Correlation(fs) { this.fs = fs; this.lr = 0; this.ll = 0; this.rr = 0; this.value = 1; this.balance = 0; }
   Correlation.prototype.push = function (L, R) {
-    var a = Math.exp(-L.length / (0.3 * this.fs)), lr = 0, ll = 0, rr = 0;
+    var a = Math.exp(-L.length / ((this.tau || 0.3) * this.fs)), lr = 0, ll = 0, rr = 0;
     for (var i = 0; i < L.length; i++) { lr += L[i] * R[i]; ll += L[i] * L[i]; rr += R[i] * R[i]; }
     this.lr = this.lr * a + lr; this.ll = this.ll * a + ll; this.rr = this.rr * a + rr;
     var d = Math.sqrt(this.ll * this.rr);
@@ -612,8 +653,8 @@ if (typeof module !== 'undefined') module.exports = ENG;
   const GF = Float64Array.from({ length: G }, (_, i) => fAt(i / (G - 1)));
   let fs = 48000, N = 8192, loud, corr, nb = N / 2 + 1, df = fs / N;
   let chR = [new Float32Array(RING), new Float32Array(RING)], wpos = 0, total = 0, anaPos = 0;
-  const bufL = new Float32Array(16384), bufR = new Float32Array(16384), vL = new Float32Array(2048), vR = new Float32Array(2048);
-  let chMs = new Float64Array(2); // per-channel mean square (≈300 ms) for the sound field
+  const bufL = new Float32Array(16384), bufR = new Float32Array(16384), vL = new Float32Array(4096), vR = new Float32Array(4096);
+  let sfTau = 0.3, chMs = new Float64Array(2); // per-channel mean square (≈300 ms) for the sound field
   let DMX = dmxWeights();
   // aliases used by the panorama: L/R downmix spectrum
   let pL = new Float64Array(nb), pR = new Float64Array(nb);
@@ -683,7 +724,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
     nb = N / 2 + 1; df = fs / N;
     chR = Array.from({ length: nIn }, () => new Float32Array(RING)); chMs = new Float64Array(nIn);
     DMX = dmxWeights(); buildLoudness(); anaCache.clear();
-    if (!keepMeters || !loud || loud.fs !== fs || loud.w.length !== loudRows.length) { loud = new ENG.Loudness(fs, loudRows.map(r => r.w)); corr = new ENG.Correlation(fs); }
+    if (!keepMeters || !loud || loud.fs !== fs || loud.w.length !== loudRows.length) { loud = new ENG.Loudness(fs, loudRows.map(r => r.w)); corr = new ENG.Correlation(fs); corr.tau = +$('sfct').value; }
     D = Math.max(2, Math.round(fs / 6000)); fsl = fs / D;
     specL = new ENG.StereoSpectrum(NL, fsl); nbl = specL.nb; dfl = specL.df;
     lpL = new Float64Array(nbl); lpR = new Float64Array(nbl); lowOK = false;
@@ -704,6 +745,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
     blk = { n, rows: loudRows.length, l: new Float32Array(n), r: new Float32Array(n), dl: new Float32Array(n), dr: new Float32Array(n), m: loudRows.map(() => new Float32Array(n)) };
   }
   function onFrames(x, nch) {
+    if (matRoutes) { x = matApply(x, nch); nch = chNames.length; }
     const n = Math.floor(x.length / nch); if (!n) return;
     ensureBlk(n);
     const use = Math.min(nch, nIn), { wL, wR } = DMX, rows = loudRows, fl = lowF.L, fr2 = lowF.R, ms = new Float64Array(use);
@@ -718,7 +760,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
       if (++dcount >= D) { dcount = 0; dL[dpos] = dl; dR[dpos] = dr; dpos = (dpos + 1) & (DRING - 1); dtotal++; }
     }
     total += n;
-    const a = Math.exp(-n / (0.3 * fs));
+    const a = Math.exp(-n / (sfTau * fs));
     for (let c = 0; c < use; c++) chMs[c] = chMs[c] * a + (ms[c] / n) * (1 - a);
     if (rows.length) loud.push(blk.m.map(b => b.subarray(0, n)));
     corr.push(blk.l.subarray(0, n), blk.r.subarray(0, n));
@@ -911,7 +953,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
   /* ================= Instance panels: spectrum, spectrogram, correlation per band ================= */
   const RGB = { l: hexRGB(COL.l), r: hexRGB(COL.r), m: hexRGB(COL.m), s: hexRGB(COL.s) };
-  const TYPES = { spec: 'Spectrum', sg: 'Spectrogram', bc: 'Correlation' };
+  const TYPES = { spec: 'Spectrum', sg: 'Spectrogram' };
   function fillSources(sel, val) {
     const list = sourceList();
     sel.innerHTML = list.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
@@ -1125,43 +1167,6 @@ if (typeof module !== 'undefined') module.exports = ENG;
       new ResizeObserver(() => P.place()).observe(el);
     }
 
-    if (item.type === 'bc') {
-      let bands = [];
-      P.reset = () => { bands = ENG.thirdOctaves().map(b => { let k0 = Math.ceil(b.lo / df), k1 = Math.ceil(b.hi / df) - 1; if (k1 < k0) k0 = k1 = Math.round(b.fc / df); return { k0, k1, num: 0, dl: 0, dr: 0 }; }); };
-      P.analyze = (end, dt) => {
-        const a = computeAna(getAna(P.src()), end), bd = Math.exp(-dt / 0.25);
-        for (const b of bands) {
-          let num = 0, dl = 0, dr = 0;
-          for (let k = b.k0; k <= b.k1; k++) { num += a.cx[k]; dl += a.pL[k]; dr += a.pR[k]; }
-          b.num = b.num * bd + num * (1 - bd); b.dl = b.dl * bd + dl * (1 - bd); b.dr = b.dr * bd + dr * (1 - bd);
-        }
-      };
-      P.render = () => {
-        const d = dpr(); fit(dyn, d);
-        const W = dyn._w, H = dyn._h, x0 = 30, y0 = 10, pw = W - 38, ph = H - 34, g = ctx2(dyn, d), Y = v => y0 + ph * (1 - (v + 1) / 2), bw = pw / Math.max(1, bands.length);
-        g.clearRect(0, 0, W, H);
-        bands.forEach((b, i) => {
-          const x = x0 + i * bw + bw * 0.18, w = bw * 0.64, lvl = dbOf(b.dl + b.dr);
-          if (lvl < -80) { g.fillStyle = COL.grid; g.fillRect(x, Y(0) - 1, w, 2); return; }
-          const c = b.num / Math.sqrt(b.dl * b.dr + 1e-30);
-          g.fillStyle = c < 0 ? COL.anti : c < 0.3 ? COL.warn : COL.ok;
-          g.globalAlpha = Math.min(1, 0.35 + (lvl + 80) / 50);
-          const y1 = Y(Math.max(-1, Math.min(1, c))), yz = Y(0);
-          g.fillRect(x, Math.min(y1, yz), w, Math.max(1, Math.abs(y1 - yz)));
-          g.globalAlpha = 1;
-        });
-        if (fit(ovc, d) || P.ov) {
-          P.ov = false; const o = ctx2(ovc, d); o.clearRect(0, 0, W, H);
-          o.strokeStyle = COL.grid; o.lineWidth = 1; o.beginPath();
-          for (const v of [1, 0.5, 0, -0.5, -1]) { const y = Math.round(Y(v)) + 0.5; o.moveTo(x0, y); o.lineTo(x0 + pw, y); }
-          o.stroke();
-          for (const v of [1, 0, -1]) label(o, (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v), x0 - 6, Y(v), 'right');
-          const show = W > 380 ? [2, 5, 8, 11, 14, 17, 20, 23, 26, 29] : [5, 11, 17, 23, 29], nm = ['31', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
-          [2, 5, 8, 11, 14, 17, 20, 23, 26, 29].forEach((i, j) => { if (show.includes(i)) label(o, nm[j], x0 + (i + 0.5) * bw, H - 10, 'center'); });
-        }
-      };
-      P.reset();
-    }
     P.refreshSources();
     P.reset && P.reset();
     return P;
@@ -1169,78 +1174,99 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
   /* ================= Sound field (after iZotope Insight's Sound Field) + Lissajous ================= */
   const cVec = $('cVec'), cVecO = $('cVecO'); let vgain = 1, sfKey = '';
-  function sfSpeakers() { return chNames.filter(n => n !== 'LFE' && n in AZ).map(n => ({ n, az: AZ[n] * Math.PI / 180, top: TOP.has(n), i: chIdx(n) })); }
+  function sfSpeakers() { return chNames.filter(n => n !== 'LFE' && n in AZ && (C1s('sftop') || !TOP.has(n))).map(n => ({ n, az: AZ[n] * Math.PI / 180, top: TOP.has(n), i: chIdx(n) })); }
+  const C1s = id => $(id).checked, Vs = id => +$(id).value;
+  let chPk = [];
+  // peak hold per channel, in dB
+  function holdPk(i, db, now) {
+    const hold = Vs('sfpk'); if (!hold) return -Infinity;
+    const p = chPk[i] || (chPk[i] = { db: -Infinity, t: 0 });
+    if (db >= p.db || now - p.t > hold * 1000) { p.db = db; p.t = now; }
+    return p.db;
+  }
   function renderVec(fresh) {
     const resized = fit(cVec, 1), W = cVec._w, H = cVec._h, g = ctx2(cVec, 1), cxp = W / 2, cyp = H / 2;
-    const field = $('sfm').value === 'field', d = dpr();
-    const Rr = Math.max(20, Math.min(W, H) / 2 - 30), Rin = Rr - 26; // outer ring = channel meters; inside = field
-    const ang = a => [cxp + Math.sin(a), cyp - Math.cos(a)];
-    const key = W + '|' + H + '|' + field + '|' + chNames.join(',');
+    const field = $('sfm').value === 'field', d = dpr(), lfe = chIdx('LFE'), showLfe = field && C1s('sflfe') && lfe >= 0;
+    const Rr = Math.max(20, Math.min(W - (showLfe ? 40 : 0), H) / 2 - 30), Rin = Rr - 26; // outer ring = channel meters; inside = field
+    const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now();
+    const key = [W, H, field, chNames.join(','), RNG, C1s('sfrings'), C1s('sflab'), C1s('sftop'), showLfe].join('|');
     if (fit(cVecO, d) || ov.vec || key !== sfKey) {
       ov.vec = false; sfKey = key; const o = ctx2(cVecO, d); o.clearRect(0, 0, W, H);
       o.strokeStyle = COL.grid; o.lineWidth = 1;
       if (field) {
-        for (const db of [-30, -20, -10, 0]) { o.beginPath(); o.arc(cxp, cyp, Rin * (db + 40) / 40, 0, 2 * Math.PI); o.globalAlpha = db ? 1 : 0.6; o.stroke(); }
-        o.globalAlpha = 1;
+        const rings = RNG === 30 ? [-20, -10] : RNG === 40 ? [-30, -20, -10] : [-50, -40, -30, -20, -10];
+        if (C1s('sfrings')) {
+          for (const db of rings.concat([0])) { o.beginPath(); o.arc(cxp, cyp, Rin * (db + RNG) / RNG, 0, 2 * Math.PI); o.globalAlpha = db ? 1 : 0.6; o.stroke(); }
+          o.globalAlpha = 1;
+          let lastY = -1e9; for (const db of rings) { const y = cyp + Rin * (db + RNG) / RNG + 1; if (y - lastY < 14) continue; lastY = y; label(o, fr(db, 0), cxp, y, 'center'); }
+        }
         for (const sp of sfSpeakers()) if (!sp.top) { o.beginPath(); o.moveTo(cxp, cyp); o.lineTo(cxp + Math.sin(sp.az) * Rr, cyp - Math.cos(sp.az) * Rr); o.stroke(); }
-        for (const db of [-30, -20, -10]) label(o, fr(db, 0), cxp, cyp + Rin * (db + 40) / 40 + 1, 'center');
-        for (const sp of sfSpeakers()) { const r = sp.top ? Rin * 0.78 : Rr + 14; label(o, sp.n, cxp + Math.sin(sp.az) * r, cyp - Math.cos(sp.az) * r, 'center', sp.top ? COL.s : COL.dim); }
+        if (C1s('sflab')) for (const sp of sfSpeakers()) { const r = sp.top ? Rin * 0.78 : Rr + 14; label(o, sp.n, cxp + Math.sin(sp.az) * r, cyp - Math.cos(sp.az) * r, 'center', sp.top ? COL.s : COL.dim); }
+        if (showLfe) label(o, 'LFE', W - 18, H - 10, 'center');
       } else {
         const rad = Math.max(2, Math.min(W, H) / 2 - 18);
         o.beginPath(); o.arc(cxp, cyp, rad, 0, 2 * Math.PI);
         for (const a of [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4]) { o.moveTo(cxp - rad * Math.cos(a), cyp - rad * Math.sin(a)); o.lineTo(cxp + rad * Math.cos(a), cyp + rad * Math.sin(a)); }
         o.stroke();
-        const r2 = (rad + 8) * Math.SQRT1_2;
-        label(o, 'L', cxp - r2, cyp - r2, 'center'); label(o, 'R', cxp + r2, cyp - r2, 'center'); label(o, 'M', cxp, 10, 'center');
+        if (C1s('sflab')) { const r2 = (rad + 8) * Math.SQRT1_2; label(o, 'L', cxp - r2, cyp - r2, 'center'); label(o, 'R', cxp + r2, cyp - r2, 'center'); label(o, 'M', cxp, 10, 'center'); }
       }
     }
     if (!fresh && !resized) return;
     if (field) {
       g.fillStyle = COL.bg; g.fillRect(0, 0, W, H);
-      const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az);
-      // outer ring: one segment per ear-level channel, filled by its level (−60…0 dB)
+      const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az), lvOf = db => Math.max(0, Math.min(1, (db + MR) / MR));
+      const mcol = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
+      // outer ring: one segment per ear-level channel, filled by its level, with peak hold
       ear.forEach((sp, j) => {
         const prev = ear[(j - 1 + ear.length) % ear.length], next = ear[(j + 1) % ear.length];
         let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < ear.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
         if (ear.length === 1) { a0 = sp.az - 0.4; a1 = sp.az + 0.4; }
         if (ear.length === 2) { a0 = sp.az - 0.5; a1 = sp.az + 0.5; }
-        const db = 10 * Math.log10(2 * chMs[sp.i] + 1e-12), lv = Math.max(0, Math.min(1, (db + 60) / 60));
+        const db = 10 * Math.log10(2 * chMs[sp.i] + 1e-12), lv = lvOf(db), pk = holdPk(sp.i, db, now);
         const s0 = a0 - Math.PI / 2 + 0.02, s1 = a1 - Math.PI / 2 - 0.02;
         g.beginPath(); g.arc(cxp, cyp, Rr, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = 'rgba(255,90,60,.13)'; g.fill();
-        if (lv > 0) { g.beginPath(); g.arc(cxp, cyp, Rr - 14 + 14 * lv, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok; g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1; }
+        if (lv > 0) { g.beginPath(); g.arc(cxp, cyp, Rr - 14 + 14 * lv, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = mcol(db); g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1; }
+        if (isFinite(pk) && lvOf(pk) > 0) { g.beginPath(); g.arc(cxp, cyp, Rr - 14 + 14 * lvOf(pk), s0, s1); g.lineWidth = 2; g.strokeStyle = mcol(pk); g.stroke(); }
       });
       // tops: small inner arcs
       for (const sp of sps.filter(s => s.top)) {
-        const db = 10 * Math.log10(2 * chMs[sp.i] + 1e-12), lv = Math.max(0, Math.min(1, (db + 60) / 60)), r = Rin * 0.86;
+        const db = 10 * Math.log10(2 * chMs[sp.i] + 1e-12), lv = lvOf(db), r = Rin * 0.86;
         g.beginPath(); g.arc(cxp, cyp, r, sp.az - Math.PI / 2 - 0.22, sp.az - Math.PI / 2 + 0.22); g.lineWidth = 5; g.strokeStyle = `rgba(180,140,255,${0.15 + 0.85 * lv})`; g.stroke();
       }
-      // energy shape: each channel radiates a lobe around its direction; radius = level in dB (−40…0)
-      const NA = 180, rr = new Float64Array(NA); let sx = 0, sy = 0, se = 0;
+      // LFE: vertical bar in the corner (not part of the field)
+      if (showLfe) {
+        const db = 10 * Math.log10(2 * chMs[lfe] + 1e-12), lv = lvOf(db), pk = holdPk(lfe, db, now), bx = W - 24, bh = Math.min(120, H - 40), by = H - 22 - bh;
+        g.fillStyle = 'rgba(255,90,60,.13)'; g.fillRect(bx, by, 12, bh);
+        if (lv > 0) { g.fillStyle = mcol(db); g.globalAlpha = 0.85; g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.globalAlpha = 1; }
+        if (isFinite(pk) && lvOf(pk) > 0) { g.fillStyle = mcol(pk); g.fillRect(bx, by + bh * (1 - lvOf(pk)) - 1, 12, 2); }
+      }
+      // energy shape: each channel radiates a lobe around its direction; radius = level in dB over the chosen range
+      const NA = 180, rr = new Float64Array(NA), pw = Vs('sflobe'); let sx = 0, sy = 0, se = 0;
       for (const sp of sps) { const e = chMs[sp.i] * (sp.top ? 0.7 : 1); se += e; sx += e * Math.sin(sp.az); sy += e * Math.cos(sp.az); }
       for (let k = 0; k < NA; k++) {
         const a = k / NA * 2 * Math.PI; let e = 0;
-        for (const sp of sps) { const c = Math.cos(a - sp.az); if (c > 0) e += chMs[sp.i] * (sp.top ? 0.7 : 1) * c ** 6; }
-        const db = 10 * Math.log10(2 * e + 1e-12); rr[k] = Rin * Math.max(0.02, Math.min(1, (db + 40) / 40));
+        for (const sp of sps) { const c = Math.cos(a - sp.az); if (c > 0) e += chMs[sp.i] * (sp.top ? 0.7 : 1) * c ** pw; }
+        const db = 10 * Math.log10(2 * e + 1e-12); rr[k] = Rin * Math.max(0.02, Math.min(1, (db + RNG) / RNG));
       }
       g.beginPath();
       for (let k = 0; k <= NA; k++) { const a = (k % NA) / NA * 2 * Math.PI, r = (rr[(k - 1 + NA) % NA] + 2 * rr[k % NA] + rr[(k + 1) % NA]) / 4, x = cxp + Math.sin(a) * r, y = cyp - Math.cos(a) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.closePath(); g.fillStyle = 'rgba(76,198,255,.16)'; g.fill(); g.lineWidth = 2; g.strokeStyle = COL.m; g.stroke();
+      g.closePath(); if (C1s('sffill')) { g.fillStyle = 'rgba(76,198,255,.16)'; g.fill(); } g.lineWidth = 2; g.strokeStyle = COL.m; g.stroke();
       // balance point: energy-weighted direction
-      if (se > 1e-12) { g.beginPath(); g.arc(cxp + sx / se * Rin, cyp - sy / se * Rin, 5, 0, 2 * Math.PI); g.fillStyle = COL.ok; g.fill(); }
+      if (C1s('sfbal') && se > 1e-12) { g.beginPath(); g.arc(cxp + sx / se * Rin, cyp - sy / se * Rin, 5, 0, 2 * Math.PI); g.fillStyle = COL.ok; g.fill(); }
       $('vg').textContent = layName;
       return;
     }
     // Lissajous on the L/R downmix
-    g.fillStyle = resized ? COL.bg : `rgba(${BG.join(',')},.3)`; g.fillRect(0, 0, W, H);
-    const rad = Math.max(2, Math.min(W, H) / 2 - 18), n = Math.min(1024, total); readDmx(total, n, vL, vR);
+    g.fillStyle = resized ? COL.bg : `rgba(${BG.join(',')},${(1 - Vs('sfpers')).toFixed(2)})`; g.fillRect(0, 0, W, H);
+    const rad = Math.max(2, Math.min(W, H) / 2 - 18), n = Math.min(Vs('sfpts'), total, vL.length); readDmx(total, n, vL, vR);
     let pr = 1e-12; for (let i = 0; i < n; i++) { const a = vR[i] - vL[i], m = vL[i] + vR[i]; pr = Math.max(pr, a * a + m * m); }
     pr = Math.sqrt(pr);
     const target = $('agc').checked ? Math.min(30, 1.84 / pr) : 1;
     vgain = target < vgain ? target : vgain + (target - vgain) * 0.06;
-    const sc = rad / 2 * vgain;
+    const sc = rad / 2 * vgain, ds = Vs('sfdot'), dh = ds / 2;
     g.save(); g.beginPath(); g.arc(cxp, cyp, rad, 0, 2 * Math.PI); g.clip();
     g.fillStyle = COL.l; g.globalAlpha = 0.6; g.beginPath();
-    for (let i = 0; i < n; i++) g.rect(cxp + (vR[i] - vL[i]) * sc - 0.75, cyp - (vL[i] + vR[i]) * sc - 0.75, 1.5, 1.5);
+    for (let i = 0; i < n; i++) g.rect(cxp + (vR[i] - vL[i]) * sc - dh, cyp - (vL[i] + vR[i]) * sc - dh, ds, ds);
     g.fill(); g.restore();
     $('vg').textContent = vgain > 1.05 ? `×${fr(vgain)}` : '';
   }
@@ -1271,9 +1297,9 @@ if (typeof module !== 'undefined') module.exports = ENG;
     $('lSrc').textContent = loudNote;
     const c = corr.value; $('cv').textContent = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
     $('cm').style.left = ((c + 1) / 2 * 100) + '%'; $('cm').style.background = c < 0 ? COL.anti : c < 0.3 ? COL.warn : COL.ok;
-    const b = Math.max(-12, Math.min(12, corr.balance));
+    const BR = +$('sfbr').value, b = Math.max(-BR, Math.min(BR, corr.balance));
     $('bv').textContent = Math.abs(corr.balance) < 0.05 ? '0.0 dB' : (corr.balance < 0 ? 'L ' : 'R ') + fr(Math.abs(corr.balance)) + ' dB';
-    $('bm').style.left = ((b + 12) / 24 * 100) + '%';
+    $('bm').style.left = ((b + BR) / (2 * BR) * 100) + '%';
     return true;
   }
   function renderLoud() {
@@ -1303,11 +1329,81 @@ if (typeof module !== 'undefined') module.exports = ENG;
      In the app: native helper, every channel of the device. In a browser: getUserMedia, stereo only. */
   const status = (t, warn) => { $('status').textContent = t; $('status').classList.toggle('warn', !!warn); };
   let devInfo = null, devCh = 2, devName = '';
+  /* ================= Input matrix: any device input to any format channel, with a level per route ================= */
+  // gains in dB per cell (row = device input, column = format channel); null = not routed. Saved per device size, format and order.
+  let MAT = null, matRoutes = null, matBuf = new Float32Array(0);
+  const matKey = () => devCh + '|' + layName + '|' + $('ord').value;
+  const matIdentity = () => { const m = []; for (let i = 0; i < devCh; i++) { m.push([]); for (let o = 0; o < chNames.length; o++) m[i].push(i === o ? 0 : null); } return m; };
+  function matCompile() {
+    let ident = devCh >= chNames.length;
+    matRoutes = chNames.map((_, o) => { const r = []; for (let i = 0; i < devCh; i++) { const g = MAT[i][o]; if (g != null) r.push([i, Math.pow(10, g / 20)]); if ((g != null) !== (i === o) || (g != null && g !== 0)) ident = false; } return r; });
+    if (ident) matRoutes = null; // plain one-to-one: no remix needed
+  }
+  function matLoad() {
+    const all = store.get('betteranalyse-matrix', {}), m = all[matKey()];
+    MAT = Array.isArray(m) && m.length === devCh && m.every(r => Array.isArray(r) && r.length === chNames.length) ? m : matIdentity();
+    matCompile(); matDraw();
+  }
+  function matSave() { const all = store.get('betteranalyse-matrix', {}); all[matKey()] = MAT; store.set('betteranalyse-matrix', all); matCompile(); }
+  // remix one block of interleaved device samples into the format's channels
+  function matApply(x, nch) {
+    const n = Math.floor(x.length / nch), no = chNames.length;
+    if (matBuf.length < n * no) matBuf = new Float32Array(n * no);
+    const y = matBuf.subarray(0, n * no);
+    for (let o = 0; o < no; o++) {
+      const r = matRoutes[o];
+      for (let s = 0, a = 0, b = o; s < n; s++, a += nch, b += no) { let v = 0; for (let k = 0; k < r.length; k++) { const i = r[k][0]; if (i < nch) v += r[k][1] * x[a + i]; } y[b] = v; }
+    }
+    return y;
+  }
+  const fmtG = g => g === 0 ? '0' : (g > 0 ? '+' : '−') + Math.abs(+g.toFixed(1));
+  function matDraw() {
+    const T = $('matT'); if (!T || $('matWin').hidden || !MAT) return;
+    let h = '<thead><tr><th></th>' + chNames.map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+    for (let i = 0; i < devCh; i++) {
+      h += `<tr><th>In ${i + 1}</th>`;
+      for (let o = 0; o < chNames.length; o++) { const g = MAT[i][o]; h += `<td data-i="${i}" data-o="${o}" class="${g == null ? '' : 'on' + (g < -0.05 ? ' low' : g > 0.05 ? ' hot' : '')}" title="In ${i + 1} → ${esc(chNames[o])}">${g == null ? '' : fmtG(g)}</td>`; }
+      h += '</tr>';
+    }
+    T.innerHTML = h + '</tbody>';
+    const routed = MAT.flat().filter(g => g != null).length;
+    $('matInfo').textContent = `${devCh} inputs → ${layName} (${chNames.length} ch) · ${routed} route${routed === 1 ? '' : 's'}${matRoutes ? '' : ' · one to one'}`;
+    placeAll();
+  }
+  {
+    const T = $('matT'); let clickT = 0;
+    T.addEventListener('click', e => {
+      const td = e.target.closest('td'); if (!td || td.querySelector('input')) return;
+      clearTimeout(clickT);
+      clickT = setTimeout(() => { const i = +td.dataset.i, o = +td.dataset.o; MAT[i][o] = MAT[i][o] == null ? 0 : null; matSave(); matDraw(); }, 230);
+    });
+    T.addEventListener('dblclick', e => {
+      const td = e.target.closest('td'); if (!td) return; clearTimeout(clickT);
+      const i = +td.dataset.i, o = +td.dataset.o, inp = document.createElement('input');
+      inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = MAT[i][o] == null ? '0' : String(+MAT[i][o].toFixed(1));
+      td.textContent = ''; td.append(inp); inp.select();
+      let done = false;
+      const commit = ok => {
+        if (done) return; done = true;
+        if (ok) { const t = inp.value.trim().replace(',', '.').replace('−', '-'); if (t === '' || /^(off|x|-inf)$/i.test(t)) MAT[i][o] = null; else { const v = parseFloat(t); if (isFinite(v)) MAT[i][o] = Math.max(-60, Math.min(12, v)); } matSave(); }
+        matDraw();
+      };
+      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') commit(true); else if (ev.key === 'Escape') commit(false); });
+      inp.addEventListener('blur', () => commit(true));
+    });
+    $('matId').addEventListener('click', () => { MAT = matIdentity(); matSave(); matDraw(); });
+    $('matClr').addEventListener('click', () => { MAT = MAT.map(r => r.map(() => null)); matSave(); matDraw(); });
+    const open = on => { $('matWin').hidden = !on; $('matBtn').setAttribute('aria-pressed', on); matDraw(); placeAll(); };
+    $('matBtn').addEventListener('click', () => open($('matWin').hidden));
+    $('matX').addEventListener('click', () => open(false));
+  }
+
   function setFormat() {
     const want = $('fmt').value, ord = $('ord').value;
     layName = want === 'auto' ? (AUTO[devCh] || (devCh >= 16 ? '9.1.6' : devCh >= 12 ? '7.1.4' : devCh >= 8 ? '7.1' : devCh >= 6 ? '5.1' : '2.0')) : want;
     chNames = ordered(LAYOUTS[layName], ord);
     nIn = Math.max(chNames.length, 1);
+    matLoad();
     initEngines();
     for (const p of panels.values()) p.refreshSources && p.refreshSources();
     ov.vec = true; ov.neb = true; dirty = true;
@@ -1389,11 +1485,16 @@ registerProcessor('cap',Cap);`;
     }
     win.style.left = x + 'px'; win.style.top = Math.max(M, y) + 'px';
   }
-  const nsetp = $('nsetp'), layWin = $('layWin'), SEC_NEB = document.querySelector('section.neb');
-  document.body.append(nsetp, layWin);
-  function placeAll() { placeFloat(nsetp, SEC_NEB, 'side'); placeFloat(layWin, $('layBtn'), 'below'); for (const p of panels.values()) p.place && p.place(); }
+  const nsetp = $('nsetp'), layWin = $('layWin'), sfsetp = $('sfsetp'), matWin = $('matWin'), SEC_NEB = document.querySelector('section.neb'), SEC_SF = document.querySelector('section.sf');
+  document.body.append(nsetp, layWin, sfsetp, matWin);
+  function placeAll() { if (!sfsetp.hidden && SEC_SF.offsetParent === null) sfsetp.hidden = true; placeFloat(nsetp, SEC_NEB, 'side'); placeFloat(sfsetp, SEC_SF, 'side'); placeFloat(layWin, $('layBtn'), 'below'); placeFloat(matWin, $('matBtn'), 'below'); for (const p of panels.values()) p.place && p.place(); }
   $('nset').addEventListener('click', () => { nsetp.hidden = !nsetp.hidden; $('nset').setAttribute('aria-pressed', !nsetp.hidden); placeAll(); });
   $('nsetx').addEventListener('click', () => { nsetp.hidden = true; $('nset').setAttribute('aria-pressed', false); });
+  $('sfset').addEventListener('click', () => { sfsetp.hidden = !sfsetp.hidden; $('sfset').setAttribute('aria-pressed', !sfsetp.hidden); placeAll(); });
+  $('sfsetx').addEventListener('click', () => { sfsetp.hidden = true; $('sfset').setAttribute('aria-pressed', false); });
+  new ResizeObserver(placeAll).observe(SEC_SF);
+  const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
+  for (const id of ['sfrng', 'sfresp', 'sflobe', 'sffill', 'sfbal', 'sftop', 'sfmrng', 'sfpk', 'sflfe', 'sfpers', 'sfdot', 'sfpts', 'sfct', 'sfbr', 'sfrings', 'sflab']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1410,13 +1511,14 @@ registerProcessor('cap',Cap);`;
   const duo = () => { $('duo').hidden = $('ncm').value !== 'duo'; }; $('ncm').addEventListener('change', duo);
   $('lReset').addEventListener('click', () => { loud.resetIntegrated(); lastLoudTxt = 0; ov.lh = true; dirty = true; });
   $('reset').addEventListener('click', () => { loud.reset(); for (const p of panels.values()) p.resetPeaks && p.resetPeaks(); nebClear = true; lastLoudTxt = 0; dirty = true; });
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfrng', 'sfresp', 'sflobe', 'sffill', 'sfbal', 'sftop', 'sfmrng', 'sfpk', 'sflfe', 'sfpers', 'sfdot', 'sfpts', 'sfct', 'sfbr', 'sfrings', 'sflab', 'fftn', 'fpsT', 'target'];
   {
     const st = store.get('betteranalyse-settings', {});
     for (const k of NKEYS) if (k in st) { const el = $(k); if (el.type === 'checkbox') el.checked = !!st[k]; else el.value = st[k]; }
     N = +$('fftn').value; NBF.min = +$('fmin').value; NBF.max = +$('fmax').value; duo();
     const f = store.get('betteranalyse-format', null); if (f) { $('fmt').value = f[0]; $('ord').value = f[1]; }
   }
+  sfTau = +$('sfresp').value;
   const saveSettings = () => { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } store.set('betteranalyse-settings', st); };
   for (const k of NKEYS) { $(k).addEventListener('change', saveSettings); $(k).addEventListener('input', saveSettings); }
 
@@ -1442,11 +1544,21 @@ registerProcessor('cap',Cap);`;
   main.querySelectorAll(':scope > section').forEach(el => { SEC[el.dataset.id] = el; });
   const DEF = [
     { id: 'neb', type: 'neb', x: 0, y: 0, w: 8, h: 64 }, { id: 'spec1', type: 'spec', x: 8, y: 0, w: 16, h: 32 }, { id: 'sg1', type: 'sg', x: 8, y: 32, w: 16, h: 32 },
-    { id: 'sf', type: 'sf', x: 0, y: 64, w: 8, h: 52 }, { id: 'bc1', type: 'bc', x: 8, y: 64, w: 8, h: 52 }, { id: 'loud', type: 'loud', x: 16, y: 64, w: 8, h: 52 },
+    { id: 'sf', type: 'sf', x: 0, y: 64, w: 12, h: 52 }, { id: 'loud', type: 'loud', x: 12, y: 64, w: 12, h: 52 },
   ].map(o => ({ ...o, on: true }));
-  const MIN = { neb: [4, 24], spec: [6, 16], sg: [6, 14], sf: [5, 26], bc: [5, 16], loud: [5, 28] };
+  const MIN = { neb: [4, 24], spec: [6, 16], sg: [6, 14], sf: [5, 26], loud: [5, 28] };
   const clone = a => a.map(o => ({ ...o, cfg: o.cfg ? { ...o.cfg } : undefined }));
-  let LAY = (() => { const v = store.get(KEY, null); return Array.isArray(v) && ['neb', 'sf', 'loud'].every(id => v.some(o => o.id === id)) ? v : clone(DEF); })();
+  let LAY = (() => {
+    const v = store.get(KEY, null);
+    if (!Array.isArray(v) || !['neb', 'sf', 'loud'].every(id => v.some(o => o.id === id))) return clone(DEF);
+    if (!v.some(o => o.type === 'bc')) return v;
+    // the correlation panel is gone: back to the default arrangement, keeping each panel's settings and any extra panels
+    const out = clone(DEF), cfg = new Map(v.map(o => [o.id, o.cfg]));
+    out.forEach(o => { if (cfg.get(o.id)) o.cfg = cfg.get(o.id); });
+    let y = Math.max(...out.map(o => o.y + o.h));
+    for (const o of v) if (o.type !== 'bc' && !out.some(d => d.id === o.id)) { out.push({ ...o, x: 0, y }); y += o.h; }
+    return out;
+  })();
   const saveLayout = () => store.set(KEY, LAY);
   const item = id => LAY.find(o => o.id === id);
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -1559,7 +1671,7 @@ registerProcessor('cap',Cap);`;
   layWin.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
     const type = b.dataset.add; let n = 1; while (item(type + n)) n++;
     const y = Math.max(0, ...LAY.filter(o => o.on).map(o => o.y + o.h));
-    LAY.push({ id: type + n, type, x: 0, y, w: type === 'bc' ? 8 : 12, h: type === 'bc' ? 40 : 32, on: true, cfg: { src: 'dmx' } });
+    LAY.push({ id: type + n, type, x: 0, y, w: 12, h: 32, on: true, cfg: { src: 'dmx' } });
     buildPanels(); settle(); apply(); saveLayout(); chips();
   }));
   const editMode = on => { document.body.classList.toggle('edit', on); layWin.hidden = !on; $('layBtn').setAttribute('aria-pressed', on); if (on) chips(); placeAll(); };
