@@ -452,6 +452,10 @@
       el.dataset.name = `${TYPES[item.type]}${item.id.replace(/\D/g, '') > 1 ? ' ' + item.id.replace(/\D/g, '') : ''} · ${nm}`;
       const head = el.querySelector('.ehead b'); if (head) head.textContent = el.dataset.name;
       const st = el.querySelector('.ph h2 .srcn'); if (st) st.textContent = nm;
+      // a single channel (LFE, C) has no left/right: no L R key and no L/R - M/S view
+      const mono = P.src() !== 'dmx' && !P.src().includes('|');
+      el.querySelectorAll('.ph h2 .kA, .ph h2 .kB').forEach(k => { k.hidden = mono; });
+      const sm = q('smode'); if (sm) sm.closest('label').hidden = mono;
     };
 
     if (item.type === 'spec') {
@@ -517,7 +521,8 @@
       const win = q('sgwin'), V = c => q(c).value, C1 = c => q(c).checked;
       let img = document.createElement('canvas'), vals = null, head = -1, filled = 0, acc = 0, key = '', F = null, BL = null, BH = null, TL = null, LUT = null, lutKey = '';
       const scaleOf = () => {
-        const fmax = Math.min(+V('sgfmax'), fs * 0.4999), fmin = Math.min(+V('sgfmin'), fmax / 2), sc = V('sgscale');
+        // Extended log: logarithmic scale that reaches down to 10 Hz (more room for the sub-low), whatever the min frequency
+        const sc = V('sgscale'), fmax = Math.min(+V('sgfmax'), fs * 0.4999), fmin = Math.min(sc === 'xlog' ? Math.min(10, +V('sgfmin')) : +V('sgfmin'), fmax / 2);
         const w = sc === 'lin' ? f => f : sc === 'mel' ? f => Math.log(1 + f / 700) : f => Math.log(f);
         const iw = sc === 'lin' ? u => u : sc === 'mel' ? u => 700 * (Math.exp(u) - 1) : u => Math.exp(u);
         const a = w(fmin), b = w(fmax);

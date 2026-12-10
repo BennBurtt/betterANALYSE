@@ -5,7 +5,8 @@ import json, math, pathlib, sys
 src = json.load(open(sys.argv[1]))['presets']
 sf, sr = src['51 SF'], src['51 SR LFE']
 SET = dict(sf['set'])  # the most complete settings (both presets share them)
-SET['sfspr'] = '3'  # particle width: the old maximum, now the middle of the range
+SET['sfspr'] = '3'
+SET['sfpart'] = 'field'  # Sound field particles: Field style by default  # particle width: the old maximum, now the middle of the range
 PAGE = 119
 PAIRS = {'5.1': ['Ls|Rs'], '7.1': ['Lss|Rss', 'Lrs|Rrs'], '7.1.2': ['Lss|Rss', 'Lrs|Rrs', 'Ltm|Rtm'],
          '7.1.4': ['Lss|Rss', 'Lrs|Rrs', 'Ltf|Rtf', 'Ltr|Rtr'], '9.1.4': ['Lss|Rss', 'Lrs|Rrs', 'Lw|Rw', 'Ltf|Rtf', 'Ltr|Rtr'],
