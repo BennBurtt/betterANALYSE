@@ -47,6 +47,7 @@ input[type=range]{accent-color:var(--l);width:120px}
 .info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;margin:0 0 10px;font-size:14px;color:var(--dim)}
 .info p{margin:0}
 #status{color:var(--ink)}
+label.chk.off{opacity:.4;pointer-events:none}
 .bar .endr{margin-left:auto}
 .credit{margin:0}.credit a{color:var(--dim);text-decoration:none;border-bottom:1px solid #2f3e50}.credit a:hover{color:var(--ink);border-color:var(--l)}
 #status.warn{color:var(--anti)}
@@ -57,14 +58,14 @@ input[type=range]{accent-color:var(--l);width:120px}
   <div class="grp">
     <button id="live" class="btn pri" type="button" hidden>Start input</button>
     <select id="dev" aria-label="Audio input device"></select>
-    <label class="sel">Format <select id="fmt"><option value="auto" selected>Auto</option><option>2.0</option><option>2.1</option><option>3.0</option><option>3.1</option><option>4.0</option><option>4.1</option><option>5.0</option><option>5.1</option><option>7.0</option><option>7.1</option><option>5.1.2</option><option>5.1.4</option><option>7.1.2</option><option>7.1.4</option><option>9.1.4</option><option>9.1.6</option></select></label>
-    <label class="sel">Order <select id="ord"><option value="itu" selected>ITU-R / SMPTE</option><option value="film">Film / Pro Tools</option><option value="dts">DTS</option></select></label>
+    <label class="sel" title="Format"><select id="fmt" aria-label="Format"><option value="auto" selected>Auto</option><option>2.0</option><option>2.1</option><option>3.0</option><option>3.1</option><option>4.0</option><option>4.1</option><option>5.0</option><option>5.1</option><option>7.0</option><option>7.1</option><option>5.1.2</option><option>5.1.4</option><option>7.1.2</option><option>7.1.4</option><option>9.1.4</option><option>9.1.6</option></select></label>
+    <label class="sel" title="Channel order"><select id="ord" aria-label="Channel order"><option value="itu" selected>ITU-R / SMPTE</option><option value="film">Film / Pro Tools</option><option value="dts">DTS</option></select></label>
+    <button id="matBtn" class="btn" type="button" aria-pressed="false">Matrix</button>
   </div>
   <div class="grp">
     <label class="sel">FFT <select id="fftn"><option>4096</option><option selected>8192</option><option>16384</option></select></label>
-    <label class="sel">Frame rate <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
+    <label class="sel">FPS <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
     <button id="reset" class="btn" type="button">Reset</button>
-    <button id="matBtn" class="btn" type="button" aria-pressed="false">Matrix</button>
     <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
   </div>
   <label class="chk endr"><input type="checkbox" id="moveLay">Move panels</label>
@@ -1857,6 +1858,9 @@ registerProcessor('cap',Cap);`;
   function viewVis() { $('sfview').closest('label').hidden = $('sf2d').checked || !chNames.some(n => TOP.has(n)); }
   $('sf2d').addEventListener('change', viewVis);
   sfTau = +$('sfresp').value; agcVis(); viewVis();
+  // AutoScale release only means something when AutoScale is on
+  const autorVis = () => { $('autor').closest('label').classList.toggle('off', !$('autos').checked); $('autor').disabled = !$('autos').checked; };
+  $('autos').addEventListener('change', autorVis); autorVis();
   const saveSettings = () => { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } store.set('betteranalyse-settings', st); };
   for (const k of NKEYS) { $(k).addEventListener('change', saveSettings); $(k).addEventListener('input', saveSettings); }
 

@@ -1286,6 +1286,9 @@ registerProcessor('cap',Cap);`;
   function viewVis() { $('sfview').closest('label').hidden = $('sf2d').checked || !chNames.some(n => TOP.has(n)); }
   $('sf2d').addEventListener('change', viewVis);
   sfTau = +$('sfresp').value; agcVis(); viewVis();
+  // AutoScale release only means something when AutoScale is on
+  const autorVis = () => { $('autor').closest('label').classList.toggle('off', !$('autos').checked); $('autor').disabled = !$('autos').checked; };
+  $('autos').addEventListener('change', autorVis); autorVis();
   const saveSettings = () => { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } store.set('betteranalyse-settings', st); };
   for (const k of NKEYS) { $(k).addEventListener('change', saveSettings); $(k).addEventListener('input', saveSettings); }
 
