@@ -21,6 +21,11 @@ Mettre à jour plus tard : `git pull && npm install && npm run build && npm run 
 
 Tester sans compiler : `npm start`
 
+## Versions Intel et Universal
+
+- Sur le Mac : `npm run build-intel` (Mac Intel) ou `npm run build-universal` (Intel + Apple Silicon dans une seule app), résultat dans `dist/`.
+- Sur GitHub, sans rien installer : onglet **Actions** > **Build macOS apps** > **Run workflow**. Au bout de quelques minutes, les trois apps zippées (Apple Silicon, Intel, Universal) sont téléchargeables en bas de la page du build. Pousser une étiquette `v1.1.0` crée aussi une Release avec les trois zips.
+
 ## Brancher la DAW
 
 1. Installe BlackHole 2ch (Existential Audio).

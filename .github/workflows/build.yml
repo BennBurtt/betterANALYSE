@@ -1,0 +1,39 @@
+# Builds ibetterANALYSE on GitHub (macOS runner): Apple Silicon, Intel and Universal apps, zipped.
+# Run it from the Actions tab (Run workflow), or push a tag like v1.1.0 to also publish a Release with the zips.
+name: Build macOS apps
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the three apps
+        run: |
+          npm run build
+          npm run pack -- --arch=x64 && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-x64/ibetterANALYSE.app
+          npm run pack -- --arch=universal && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-universal/ibetterANALYSE.app
+      - name: Zip
+        run: |
+          cd dist
+          ditto -c -k --keepParent ibetterANALYSE-darwin-arm64/ibetterANALYSE.app ibetterANALYSE-V01.1-AppleSilicon.zip
+          ditto -c -k --keepParent ibetterANALYSE-darwin-x64/ibetterANALYSE.app ibetterANALYSE-V01.1-Intel.zip
+          ditto -c -k --keepParent ibetterANALYSE-darwin-universal/ibetterANALYSE.app ibetterANALYSE-V01.1-Universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ibetterANALYSE-V01.1
+          path: dist/*.zip
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

@@ -1,16 +1,19 @@
 {
   "name": "betteranalyse",
   "productName": "ibetterANALYSE",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Analyseur stéréo : panorama par fréquence, spectre, spectrogramme, vectorscope, corrélation, loudness",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "npm run helper && electron .",
     "page": "python3 src/build.py",
-    "build": "npm run helper && electron-packager . ibetterANALYSE --platform=darwin --arch=arm64 --out=dist --overwrite --app-bundle-id=fr.benjaminmartin.ibetteranalyse --extend-info=build/Info.plist --extra-resource=build/bin/capture --ignore='^/(dist|src|build|native)$' && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-arm64/ibetterANALYSE.app",
-    "install-app": "rm -rf /Applications/ibetterANALYSE.app && cp -R dist/ibetterANALYSE-darwin-arm64/ibetterANALYSE.app /Applications/",
-    "helper": "mkdir -p build/bin && swiftc -O -swift-version 5 native/capture.swift -o build/bin/capture"
+    "helper": "mkdir -p build/bin && swiftc -O -swift-version 5 -target arm64-apple-macos12 native/capture.swift -o build/bin/capture-arm64 && swiftc -O -swift-version 5 -target x86_64-apple-macos12 native/capture.swift -o build/bin/capture-x64 && lipo -create build/bin/capture-arm64 build/bin/capture-x64 -output build/bin/capture && rm build/bin/capture-arm64 build/bin/capture-x64",
+    "pack": "electron-packager . ibetterANALYSE --platform=darwin --out=dist --overwrite --app-version=1.1.0 --app-bundle-id=fr.benjaminmartin.ibetteranalyse --extend-info=build/Info.plist --extra-resource=build/bin/capture --ignore='^/(dist|src|build|native|tools|_presets|\\.github)$'",
+    "build": "npm run helper && npm run pack -- --arch=arm64 && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-arm64/ibetterANALYSE.app",
+    "build-intel": "npm run helper && npm run pack -- --arch=x64 && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-x64/ibetterANALYSE.app",
+    "build-universal": "npm run helper && npm run pack -- --arch=universal && codesign --force --deep --sign - dist/ibetterANALYSE-darwin-universal/ibetterANALYSE.app",
+    "install-app": "rm -rf /Applications/ibetterANALYSE.app && cp -R dist/ibetterANALYSE-darwin-arm64/ibetterANALYSE.app /Applications/"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

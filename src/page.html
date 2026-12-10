@@ -50,12 +50,13 @@ input[type=range]{accent-color:var(--l);width:120px}
 label.chk.off{opacity:.4;pointer-events:none}
 .bar .endr{margin-left:auto}
 #layBtn.laybtn{margin-left:18px;border-color:var(--l);box-shadow:inset 0 0 0 0.5px var(--l)}
-.credit{margin:0}.credit a{color:var(--dim);text-decoration:none;border-bottom:1px solid #2f3e50}.credit a:hover{color:var(--ink);border-color:var(--l)}
+.brand{display:flex;flex-direction:column;gap:1px;margin-right:6px}
+.credit{margin:0;font-size:10.5px;line-height:1.2;color:#5d6b7a;letter-spacing:.01em;white-space:nowrap}.credit .ver{color:#7d8b9a}.credit a{color:inherit;text-decoration:none}.credit a:hover{color:var(--ink)}
 #status.warn{color:var(--anti)}
 @media(max-width:600px){h1{font-size:22px}select{font-size:16px}}
 </style>
 <header class="bar">
-  <h1>ibetterANALYSE</h1>
+  <div class="brand"><h1>ibetterANALYSE</h1><p class="credit"><span class="ver">V01.1</span> · Benjamin Martin · <a href="https://benjaminmartin.fr" target="_blank" rel="noopener">benjaminmartin.fr</a></p></div>
   <div class="grp">
     <button id="live" class="btn pri" type="button" hidden>Start input</button>
     <select id="dev" aria-label="Audio input device"></select>
@@ -119,7 +120,6 @@ label.chk.off{opacity:.4;pointer-events:none}
   <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button></div>
 </div>
 <div class="info">
-  <p class="credit">Benjamin Martin · <a href="https://benjaminmartin.fr" target="_blank" rel="noopener">benjaminmartin.fr</a></p>
   <p id="status" hidden></p>
   <p id="res" class="num" hidden></p>
 </div>
