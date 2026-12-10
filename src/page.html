@@ -63,6 +63,7 @@ input[type=range]{accent-color:var(--l);width:120px}
     <label class="sel">Frame rate <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
     <button id="reset" class="btn" type="button">Reset</button>
     <button id="matBtn" class="btn" type="button" aria-pressed="false">Matrix</button>
+    <label class="chk"><input type="checkbox" id="moveLay">Move panels</label>
     <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
   </div>
 </header>
@@ -88,8 +89,8 @@ input[type=range]{accent-color:var(--l);width:120px}
   </fieldset>
 </div>
 <div id="layWin" class="floatwin" hidden>
-  <div class="fwh"><b>Layout</b><button id="layDone" class="btn sm" type="button">Done</button></div>
-  <p class="fwn">Drag a panel by its bar, resize it from the bottom-right corner.</p>
+  <div class="fwh"><b>Layout</b><button id="layDone" class="btn sm" type="button">Close</button></div>
+  <p class="fwn">Tick Move panels to drag a panel by its bar and resize it from the bottom-right corner.</p>
   <div class="fwrow lpre"><span class="lt">Preset</span><select id="lpSel"></select><button id="lpDel" class="btn sm" type="button">Delete</button></div>
   <div class="fwrow lpre"><input id="lpName" type="text" placeholder="Preset name" maxlength="40"><button id="lpSave" class="btn sm" type="button">Save</button></div>
   <p id="lpMsg" class="mhelp" hidden></p>

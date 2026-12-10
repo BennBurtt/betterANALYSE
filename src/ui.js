@@ -1164,9 +1164,11 @@ registerProcessor('cap',Cap);`;
     LAY.push({ id: type + n, type, x: 0, y, w: 12, h: 32, on: true, cfg: { src: 'dmx' } });
     buildPanels(); settle(); apply(); saveLayout(); chips();
   }));
-  const editMode = on => { document.body.classList.toggle('edit', on); layWin.hidden = !on; $('layBtn').setAttribute('aria-pressed', on); if (on) chips(); placeAll(); };
-  $('layBtn').addEventListener('click', () => editMode(!document.body.classList.contains('edit')));
-  $('layDone').addEventListener('click', () => editMode(false));
+  // the Layout window (presets, panels to show, add) and moving/resizing are separate: moving is the Move panels box
+  const layOpen = on => { layWin.hidden = !on; $('layBtn').setAttribute('aria-pressed', on); if (on) chips(); placeAll(); };
+  $('layBtn').addEventListener('click', () => layOpen(layWin.hidden));
+  $('layDone').addEventListener('click', () => layOpen(false));
+  $('moveLay').addEventListener('change', () => { document.body.classList.toggle('edit', $('moveLay').checked); apply(); });
   /* layout presets: panel arrangement, each panel's settings and the analyser settings (not the device, format, FFT or frame rate) */
   const PKEY = 'betteranalyse-layout-presets', PSKIP = new Set(['fftn', 'fpsT', 'target']);
   const userPresets = () => store.get(PKEY, {});
