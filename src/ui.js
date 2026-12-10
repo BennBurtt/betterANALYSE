@@ -1036,7 +1036,8 @@
 
   /* ================= Audio input =================
      In the app: native helper, every channel of the device. In a browser: getUserMedia, stereo only. */
-  const status = (t, warn) => { $('status').textContent = t; $('status').classList.toggle('warn', !!warn); };
+  // the input, format and analysis details are already in the top bar: only problems are shown here, in red
+  const status = (t, warn) => { $('status').textContent = warn ? t : ''; $('status').hidden = !warn; $('status').classList.toggle('warn', !!warn); };
   let devInfo = null, devCh = 2, devName = '';
   /* ================= Input matrix: any device input to any format channel, with a level per route ================= */
   // gains in dB per cell (row = device input, column = format channel); null = not routed. Saved per device size, format and order.

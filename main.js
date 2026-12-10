@@ -1,7 +1,7 @@
 // ibetterANALYSE: Electron window (Chromium) showing app/index.html.
 // Multichannel input comes from a small native helper (native/capture.swift) that reads every channel
 // of a Core Audio device, because Chromium's getUserMedia stops at two channels.
-const { app, BrowserWindow, session, systemPreferences, ipcMain } = require('electron');
+const { app, BrowserWindow, session, systemPreferences, ipcMain, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 
@@ -56,6 +56,9 @@ function createWindow() {
     title: 'ibetterANALYSE', backgroundColor: '#0a0c0f',
     webPreferences: { backgroundThrottling: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
   });
+  // links (the website) open in the default browser, never inside the app
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
 }
 

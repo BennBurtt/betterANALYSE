@@ -47,6 +47,8 @@ input[type=range]{accent-color:var(--l);width:120px}
 .info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;margin:0 0 10px;font-size:14px;color:var(--dim)}
 .info p{margin:0}
 #status{color:var(--ink)}
+.bar .endr{margin-left:auto}
+.credit{margin:0}.credit a{color:var(--dim);text-decoration:none;border-bottom:1px solid #2f3e50}.credit a:hover{color:var(--ink);border-color:var(--l)}
 #status.warn{color:var(--anti)}
 @media(max-width:600px){h1{font-size:22px}select{font-size:16px}}
 </style>
@@ -63,9 +65,9 @@ input[type=range]{accent-color:var(--l);width:120px}
     <label class="sel">Frame rate <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
     <button id="reset" class="btn" type="button">Reset</button>
     <button id="matBtn" class="btn" type="button" aria-pressed="false">Matrix</button>
-    <label class="chk"><input type="checkbox" id="moveLay">Move panels</label>
     <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
   </div>
+  <label class="chk endr"><input type="checkbox" id="moveLay">Move panels</label>
 </header>
 <div id="matWin" class="floatwin matwin" hidden>
   <div class="nseth"><b>Input matrix</b><button id="matX" class="btn sm" type="button">Close</button></div>
@@ -116,8 +118,9 @@ input[type=range]{accent-color:var(--l);width:120px}
   <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button></div>
 </div>
 <div class="info">
-  <p id="status">Waiting for audio input.</p>
-  <p id="res" class="num"></p>
+  <p class="credit">Benjamin Martin · <a href="https://benjaminmartin.fr" target="_blank" rel="noopener">benjaminmartin.fr</a></p>
+  <p id="status" hidden></p>
+  <p id="res" class="num" hidden></p>
 </div>
 
 <style>
