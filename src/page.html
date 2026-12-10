@@ -109,7 +109,7 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 <div id="layWin" class="floatwin" hidden>
   <div class="fwh"><b>Layout</b><button id="layDone" class="btn sm" type="button">Close</button></div>
-  <p class="fwn">Tick Move panels to drag a panel by its bar and resize it from the bottom-right corner.</p>
+  <p class="fwn">Tick Move panels to drag a panel by its bar and resize it from the bottom-right corner. Shift-click several bars to select them and move them together.</p>
   <div class="fwrow lpre"><span class="lt">Preset</span><select id="lpSel"></select><button id="lpUpd" class="btn sm" type="button" title="Save the current layout and settings into this preset">Save</button><button id="lpDel" class="btn sm" type="button">Delete</button></div>
   <div class="fwrow lpre"><input id="lpName" type="text" placeholder="Preset name" maxlength="40"><button id="lpSave" class="btn sm" type="button">Save as</button></div>
   <p id="lpMsg" class="mhelp" hidden></p>
@@ -195,6 +195,8 @@ body:not(.edit) .pagedge{display:none!important}
 .ehead button:hover{background:#223040;color:var(--ink)}
 .rsz{display:none;position:absolute;right:0;bottom:0;width:26px;height:26px;z-index:4;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 52%,var(--l) 52%,var(--l) 60%,transparent 60%,transparent 70%,var(--l) 70%,var(--l) 78%,transparent 78%)}
 body.edit main>section{outline:1px dashed #3d5168;outline-offset:-1px}
+body.edit main>section.msel{outline:2px solid var(--l);outline-offset:-2px}
+body.edit main>section.msel .ehead{background:#12283a}
 body.edit .ehead{display:flex}
 body.edit main.lay .rsz{display:block}
 main:not(.lay) .ehead{cursor:default}

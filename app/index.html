@@ -109,7 +109,7 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 <div id="layWin" class="floatwin" hidden>
   <div class="fwh"><b>Layout</b><button id="layDone" class="btn sm" type="button">Close</button></div>
-  <p class="fwn">Tick Move panels to drag a panel by its bar and resize it from the bottom-right corner.</p>
+  <p class="fwn">Tick Move panels to drag a panel by its bar and resize it from the bottom-right corner. Shift-click several bars to select them and move them together.</p>
   <div class="fwrow lpre"><span class="lt">Preset</span><select id="lpSel"></select><button id="lpUpd" class="btn sm" type="button" title="Save the current layout and settings into this preset">Save</button><button id="lpDel" class="btn sm" type="button">Delete</button></div>
   <div class="fwrow lpre"><input id="lpName" type="text" placeholder="Preset name" maxlength="40"><button id="lpSave" class="btn sm" type="button">Save as</button></div>
   <p id="lpMsg" class="mhelp" hidden></p>
@@ -195,6 +195,8 @@ body:not(.edit) .pagedge{display:none!important}
 .ehead button:hover{background:#223040;color:var(--ink)}
 .rsz{display:none;position:absolute;right:0;bottom:0;width:26px;height:26px;z-index:4;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 52%,var(--l) 52%,var(--l) 60%,transparent 60%,transparent 70%,var(--l) 70%,var(--l) 78%,transparent 78%)}
 body.edit main>section{outline:1px dashed #3d5168;outline-offset:-1px}
+body.edit main>section.msel{outline:2px solid var(--l);outline-offset:-2px}
+body.edit main>section.msel .ehead{background:#12283a}
 body.edit .ehead{display:flex}
 body.edit main.lay .rsz{display:block}
 main:not(.lay) .ehead{cursor:default}
@@ -1898,7 +1900,8 @@ registerProcessor('cap',Cap);`;
   const item = id => LAY.find(o => o.id === id);
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   function settle(fixed) {
-    const its = LAY.filter(o => o.on && o !== fixed).sort((a, b) => a.y - b.y || a.x - b.x), placed = fixed ? [fixed] : [];
+    const fx = fixed ? [].concat(fixed) : [];
+    const its = LAY.filter(o => o.on && !fx.includes(o)).sort((a, b) => a.y - b.y || a.x - b.x), placed = fx.slice();
     for (const it of its) {
       // free placement: panels stay where they are put (no sliding up); only an overlap pushes one down
       while (placed.some(p => hit(p, it))) it.y++;
@@ -1948,7 +1951,12 @@ registerProcessor('cap',Cap);`;
     r.className = 'rsz'; r.setAttribute('aria-hidden', 'true');
     el.append(h, r);
     h.querySelector('button').addEventListener('click', e => { e.stopPropagation(); item(id).on = false; settle(); apply(); saveLayout(); chips(); });
-    h.addEventListener('pointerdown', e => grab(e, id, 'move'));
+    h.addEventListener('pointerdown', e => {
+      // Shift / Cmd / Ctrl + click: add or remove the panel from the selection (no drag)
+      if (e.shiftKey || e.metaKey || e.ctrlKey) { if (e.target.closest('button')) return; e.preventDefault(); SEL.has(id) ? SEL.delete(id) : SEL.add(id); selMark(); return; }
+      if (!SEL.has(id)) { SEL.clear(); selMark(); }
+      grab(e, id, 'move');
+    });
     r.addEventListener('pointerdown', e => grab(e, id, 'size'));
     seen.set(el, true); io.observe(el); ro.observe(el);
   }
@@ -1981,7 +1989,45 @@ registerProcessor('cap',Cap);`;
     for (const it of LAY) { const sz = SEC[it.id] && SEC[it.id].querySelector('.ehead small'); if (sz) sz.textContent = wide() ? `${it.w} × ${it.h}` : ''; }
     dirty = true; placeAll();
   }
+  // several panels can be selected in Move panels mode and moved together (moving only, resizing stays per panel)
+  const SEL = new Set();
+  function selMark() { for (const [k, el] of Object.entries(SEC)) el.classList.toggle('msel', SEL.has(k)); }
+  $('moveLay').addEventListener('change', () => { if (!$('moveLay').checked) { SEL.clear(); selMark(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && SEL.size) { SEL.clear(); selMark(); } });
+  main.addEventListener('pointerdown', e => { if (e.target === main && SEL.size) { SEL.clear(); selMark(); } });
+  function grabGroup(e, id) {
+    e.preventDefault();
+    const ids = [...SEL].filter(k => item(k) && item(k).on), cw = (main.clientWidth + GAP) / COLS, RU = rowUnit(), base = clone(LAY), el0 = SEC[id];
+    const B = base.filter(o => ids.includes(o.id)), gx0 = Math.min(...B.map(o => o.x)), gy0 = Math.min(...B.map(o => o.y));
+    const gw = Math.max(...B.map(o => o.x + o.w)) - gx0, gh = Math.max(...B.map(o => o.y + o.h)) - gy0;
+    const px = e.clientX, py = e.clientY;
+    held = { el: el0, it: item(id), ru: RU }; ids.forEach(k => SEC[k].classList.add('drag')); el0.setPointerCapture(e.pointerId);
+    const gpx = (line, u) => Math.max(0, line * u - (line > 0 ? GAP / 2 : 0));
+    const move = ev => {
+      const dx = ev.clientX - px, dy = ev.clientY - py, cfgs = new Map(LAY.map(o => [o.id, o.cfg]));
+      LAY = clone(base); LAY.forEach(o => { o.cfg = cfgs.get(o.id); });
+      const its = ids.map(item), others = LAY.filter(o => o.on && !ids.includes(o.id));
+      // the group snaps as one block: its outer edges and centre to the other panels and the page
+      const fx = gx0 + dx / cw, fy = Math.max(0, gy0 + dy / RU);
+      const sx = snapAxis(fx, gw, others.map(o => [o.x, o.x + o.w]), COLS, cw), sy = snapAxis(fy, gh, others.map(o => [o.y, o.y + o.h]), PAGE, RU);
+      let nx = Math.max(0, Math.min(COLS - gw, sx ? sx.v : Math.round(fx))), ny = Math.max(0, sy ? sy.v : Math.round(fy)), gy = sy ? gpx(sy.line, RU) : null;
+      if (ny + gh > PAGE && (fy + gh - PAGE) * RU < FORCE_PX) { ny = Math.max(0, PAGE - gh); gy = gpx(PAGE, RU); }
+      const ddx = nx - gx0, ddy = ny - gy0;
+      its.forEach((it, i) => {
+        const b = B.find(o => o.id === ids[i]); it.x = b.x + ddx; it.y = b.y + ddy;
+        Object.assign(SEC[ids[i]].style, { left: (sx ? it.x * cw : b.x * cw + dx) + 'px', top: (sy || gy != null ? it.y * RU : Math.max(0, b.y * RU + dy)) + 'px' });
+      });
+      showGuide(guideX, !!sx, sx ? gpx(sx.line, cw) : 0, true); showGuide(guideY, gy != null, gy, false);
+      settle(its); apply();
+    };
+    const up = () => {
+      el0.removeEventListener('pointermove', move); el0.removeEventListener('pointerup', up); el0.removeEventListener('pointercancel', up);
+      ids.forEach(k => SEC[k].classList.remove('drag')); held = null; showGuide(guideX, false); showGuide(guideY, false); settle(); apply(); saveLayout();
+    };
+    el0.addEventListener('pointermove', move); el0.addEventListener('pointerup', up); el0.addEventListener('pointercancel', up);
+  }
   function grab(e, id, kind) {
+    if (kind === 'move' && SEL.size > 1 && SEL.has(id) && wide() && e.button === 0 && !e.target.closest('button')) return grabGroup(e, id);
     if (!wide() || e.button > 0 || e.target.closest('button')) return;
     e.preventDefault();
     const el = SEC[id], cw = (main.clientWidth + GAP) / COLS, RU = rowUnit(), base = clone(LAY), b0 = base.find(o => o.id === id);
