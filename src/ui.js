@@ -110,6 +110,10 @@
   let fs = 48000, N = 8192, loud, corr, nb = N / 2 + 1, df = fs / N;
   let chR = [new Float32Array(RING), new Float32Array(RING)], wpos = 0, total = 0, anaPos = 0;
   const bufL = new Float32Array(16384), bufR = new Float32Array(16384), vL = new Float32Array(4096), vR = new Float32Array(4096);
+  let pairCorr = [];
+  const buildPairs = () => { pairCorr = PAIRS.map(([l, r]) => ({ l, r, a: chIdx(l), b: chIdx(r), lr: 0, ll: 0, rr: 0 })).filter(p => p.a >= 0 && p.b >= 0); };
+  // correlation of the pair a channel belongs to; null when it has no pair or no signal
+  const pairOf = name => { const p = pairCorr.find(q => q.l === name || q.r === name); if (!p || p.ll + p.rr < 1e-7 * fs * (corr.tau || 0.3)) return null; return p.lr / Math.sqrt(p.ll * p.rr + 1e-30); };
   let sfTau = 0.3, chMs = new Float64Array(2), chPeak = new Float64Array(2), chDisp = new Float64Array(2).fill(-120), meterT = 0; // per-channel mean square (≈300 ms) for the sound field
   let DMX = dmxWeights();
   // aliases used by the panorama: L/R downmix spectrum
@@ -218,6 +222,13 @@
     total += n;
     const a = Math.exp(-n / (sfTau * fs));
     for (let c = 0; c < use; c++) chMs[c] = chMs[c] * a + (ms[c] / n) * (1 - a);
+    // correlation of each left/right pair (L/R, surrounds, wides, tops), same integration as the main meter
+    const ap = Math.exp(-n / ((corr.tau || 0.3) * fs));
+    for (const pc of pairCorr) {
+      const iL = pc.a, iR = pc.b; if (iL >= use || iR >= use) continue; let lr = 0, ll = 0, rr = 0;
+      for (let i = 0, o = 0; i < n; i++, o += nch) { const u = x[o + iL], v = x[o + iR]; lr += u * v; ll += u * u; rr += v * v; }
+      pc.lr = pc.lr * ap + lr; pc.ll = pc.ll * ap + ll; pc.rr = pc.rr * ap + rr;
+    }
     if (rows.length) loud.push(blk.m.map(b => b.subarray(0, n)));
     corr.push(blk.l.subarray(0, n), blk.r.subarray(0, n));
   }
@@ -613,18 +624,14 @@
           }
         }
       };
-      // floating settings window, outside the panel so nothing moves
-      el._win = win; document.body.append(win);
-      const btn = q('sgset'), setOpen = on => { win.hidden = !on; btn.setAttribute('aria-pressed', on); P.place(); };
-      P.place = () => { if (win.hidden) return; if (el.offsetParent === null) { setOpen(false); return; } q('sgwt').textContent = (el.dataset.name || 'Spectrogram') + ' settings'; placeFloat(win, el, 'side'); };
-      btn.addEventListener('click', () => setOpen(win.hidden));
-      q('sgx').addEventListener('click', () => setOpen(false));
+      // all its settings live in the drawer opened by the arrow, beside the panel so nothing moves
+      el._win = win; drawerize(el, win, q('sgx'), q('sgset'));
       P.destroy = () => { win.remove(); el.remove(); };
-      new ResizeObserver(() => P.place()).observe(el);
     }
 
     P.refreshSources();
     P.reset && P.reset();
+    if (!el._drawer) { el._win = drawerize(el); P.destroy = () => { el._win.remove(); el.remove(); }; }
     return P;
   }
 
@@ -674,37 +681,47 @@
       g.clearRect(0, 0, W, H);
       const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az), lvOf = db => Math.max(0, Math.min(1, (db + MR) / MR));
       const mcol = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
-      // channel meters: peak reading, instant attack, 20 dB/s fall (PPM-like), so short sounds show and nothing flickers on/off
+      // channel meters: peak reading, instant attack, 20 dB/s fall, so short sounds show and nothing flickers on/off
       const dtm = Math.min(0.25, (now - (meterT || now)) / 1000); meterT = now;
       for (let c = 0; c < chDisp.length; c++) { const db = 20 * Math.log10(chPeak[c] + 1e-9); chDisp[c] = Math.max(db, chDisp[c] - 20 * dtm); chPeak[c] = 0; }
-      // outer ring: one segment per ear-level channel; the level fills the segment from its speaker outwards, coloured by level
-      const hue = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
+      // each "banana" glows with the level of its channel (brightness only); orange / red only when its pair is out of phase
+      const BASE = { b: [70, 160, 255], g: [70, 230, 140], r: [255, 84, 96] }[$('sfcol').value] || [70, 160, 255];
+      // colour blends smoothly (no flicker on wide, uncorrelated material): base until 0, orange at −0.3, red from −0.7
+      const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, t))));
+      const tint = name => { const c = pairOf(name); if (c == null || c >= 0) return BASE; return c > -0.3 ? mix(BASE, [255, 154, 46], -c / 0.3) : mix([255, 154, 46], [255, 52, 40], (-c - 0.3) / 0.4); };
+      const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`, lite = c => c.map(v => Math.round(v + (255 - v) * 0.55));
+      const glowArc = (r0, r1, b0, b1, col, lv, seed) => {
+        const shimmer = 1 + 0.07 * lv * Math.sin(now / 90 + seed * 2.1) * Math.sin(now / 157 + seed);
+        const a = Math.min(1, (0.1 + 0.9 * Math.pow(lv, 1.25)) * shimmer);
+        g.beginPath(); g.arc(cxp, cyp, r1, b0, b1); g.arc(cxp, cyp, r0, b1, b0, true); g.closePath();
+        const gr = g.createRadialGradient(cxp, cyp, r0, cxp, cyp, r1);
+        gr.addColorStop(0, rgba(col, a * 0.55)); gr.addColorStop(0.5, rgba(lite(col), a)); gr.addColorStop(1, rgba(col, a * 0.55));
+        g.save(); g.shadowColor = rgba(col, Math.min(1, 0.95 * lv)); g.shadowBlur = 26 * lv; g.fillStyle = gr; g.fill(); g.restore();
+        if (lv > 0.25) { // bright core, like a flash inside a cloud
+          g.save(); g.beginPath(); g.arc(cxp, cyp, (r0 + r1) / 2, b0 + 0.03, b1 - 0.03); g.lineWidth = 1.5;
+          g.strokeStyle = `rgba(255,255,255,${(0.75 * (lv - 0.25) / 0.75 * shimmer).toFixed(3)})`; g.shadowColor = rgba(lite(col), 1); g.shadowBlur = 10; g.stroke(); g.restore();
+        }
+      };
       ear.forEach((sp, j) => {
         const prev = ear[(j - 1 + ear.length) % ear.length], next = ear[(j + 1) % ear.length];
         let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < ear.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
         if (ear.length === 1) { a0 = sp.az - 0.4; a1 = sp.az + 0.4; }
         if (ear.length === 2) { a0 = sp.az - 0.5; a1 = sp.az + 0.5; }
-        const db = chDisp[sp.i], lv = lvOf(db), pk = holdPk(sp.i, db, now);
-        const s0 = a0 - Math.PI / 2 + 0.02, s1 = a1 - Math.PI / 2 - 0.02, mid = (s0 + s1) / 2, half = (s1 - s0) / 2;
-        const seg = (b0, b1) => { g.beginPath(); g.arc(cxp, cyp, Rr, b0, b1); g.arc(cxp, cyp, Rr - 14, b1, b0, true); g.closePath(); };
-        seg(s0, s1); g.fillStyle = 'rgba(140,160,180,.12)'; g.fill();
-        if (lv > 0) { seg(mid - half * lv, mid + half * lv); g.fillStyle = hue(db); g.globalAlpha = 0.5 + 0.5 * lv; g.fill(); g.globalAlpha = 1; }
-        if (isFinite(pk) && lvOf(pk) > 0) {
-          g.strokeStyle = hue(pk); g.lineWidth = 2;
-          for (const a of [mid - half * lvOf(pk), mid + half * lvOf(pk)]) { g.beginPath(); g.moveTo(cxp + Math.cos(a) * (Rr - 14), cyp + Math.sin(a) * (Rr - 14)); g.lineTo(cxp + Math.cos(a) * Rr, cyp + Math.sin(a) * Rr); g.stroke(); }
-        }
+        const s0 = a0 - Math.PI / 2 + 0.02, s1 = a1 - Math.PI / 2 - 0.02;
+        g.beginPath(); g.arc(cxp, cyp, Rr, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = 'rgba(140,160,180,.07)'; g.fill();
+        glowArc(Rr - 14, Rr, s0, s1, tint(sp.n), lvOf(chDisp[sp.i]), j);
       });
-      // tops: small inner arcs
-      for (const sp of sps.filter(s => s.top)) {
-        const db = chDisp[sp.i], lv = lvOf(db), r = Rin * 0.86;
-        g.beginPath(); g.arc(cxp, cyp, r, sp.az - Math.PI / 2 - 0.22, sp.az - Math.PI / 2 + 0.22); g.lineWidth = 5; g.strokeStyle = `rgba(180,140,255,${0.15 + 0.85 * lv})`; g.stroke();
-      }
-      // LFE: vertical bar in the corner (not part of the field)
+      // tops: small inner bananas, same rule
+      sps.filter(s => s.top).forEach((sp, j) => {
+        const r = Rin * 0.86, b0 = sp.az - Math.PI / 2 - 0.22, b1 = sp.az - Math.PI / 2 + 0.22;
+        g.beginPath(); g.arc(cxp, cyp, r + 3, b0, b1); g.arc(cxp, cyp, r - 3, b1, b0, true); g.closePath(); g.fillStyle = 'rgba(140,160,180,.07)'; g.fill();
+        glowArc(r - 3, r + 3, b0, b1, tint(sp.n), lvOf(chDisp[sp.i]), j + 20);
+      });
+      // LFE: vertical bar in the corner (not part of the field), height and brightness follow the level
       if (showLfe) {
-        const db = chDisp[lfe], lv = lvOf(db), pk = holdPk(lfe, db, now), bx = W - 24, bh = Math.min(120, H - 40), by = H - 22 - bh;
-        g.fillStyle = 'rgba(255,90,60,.13)'; g.fillRect(bx, by, 12, bh);
-        if (lv > 0) { g.fillStyle = mcol(db); g.globalAlpha = 0.5 + 0.5 * lv; g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.globalAlpha = 1; }
-        if (isFinite(pk) && lvOf(pk) > 0) { g.fillStyle = mcol(pk); g.fillRect(bx, by + bh * (1 - lvOf(pk)) - 1, 12, 2); }
+        const lv = lvOf(chDisp[lfe]), bx = W - 24, bh = Math.min(120, H - 40), by = H - 22 - bh;
+        g.fillStyle = 'rgba(140,160,180,.07)'; g.fillRect(bx, by, 12, bh);
+        if (lv > 0) { g.save(); g.shadowColor = rgba(BASE, lv); g.shadowBlur = 18 * lv; g.fillStyle = rgba(lite(BASE), 0.25 + 0.75 * lv); g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.restore(); }
       }
       // energy shape: each channel radiates a lobe around its direction; radius = level in dB over the chosen range
       const NA = 180, rr = new Float64Array(NA), pw = Vs('sflobe'); let sx = 0, sy = 0, se = 0;
@@ -750,7 +767,6 @@
   };
   const preset = () => LP[$('target').value] || LP.r128;
   const cLh = $('cLh'), cLhO = $('cLhO'); let lastLoudTxt = 0;
-  const cMin = { v: 1, t: 0 };
   // no alert on silence: correlation means nothing without signal (below about −70 dBFS)
   const corrEnergy = () => corr.ll + corr.rr > 1e-7 * fs * (corr.tau || 0.3);
   function updateMeters(now) {
@@ -765,16 +781,10 @@
     $('lD').textContent = (isFinite(I) ? `${I - tg >= 0 ? '+' : '−'}${fr(Math.abs(I - tg))} LU · ` : '') + `target ${fr(tg, 0)} ${P.u} ±${fr(P.tol, P.tol % 1 ? 1 : 0)}`;
     $('lN').hidden = !P.dlg; $('lN').textContent = P.dlg || ''; $('lN').title = P.tip || '';
     $('lSrc').textContent = loudNote;
-    const c = corr.value, cw = +$('sfcw').value, ca = Math.min(+$('sfca').value, cw), hold = +$('sfch').value, nowT = performance.now();
-    $('cv').textContent = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
-    $('cm').style.left = ((c + 1) / 2 * 100) + '%'; $('cm').style.background = c < ca ? COL.anti : c < cw ? COL.warn : COL.ok;
-    $('cv').style.color = c < ca ? COL.anti : c < cw ? COL.warn : COL.ink;
-    $('cwT').style.left = ((cw + 1) / 2 * 100) + '%'; $('caT').style.left = ((ca + 1) / 2 * 100) + '%';
-    if (!hold || c <= cMin.v || nowT - cMin.t > hold * 1000) { cMin.v = c; cMin.t = nowT; }
-    $('cmin').hidden = !hold || !total; $('cmin').style.left = ((cMin.v + 1) / 2 * 100) + '%';
-    $('cmin').title = 'Lowest ' + (cMin.v >= 0 ? '+' : '−') + Math.abs(cMin.v).toFixed(2);
-    const al = total > 0 && corrEnergy() && c < ca, sfs = document.querySelector('section.sf');
-    sfs.classList.toggle('alert', al); sfs.classList.toggle('flash', al && $('sfcf').checked);
+    // one bar from 0 to the value: green, glowing orange below 0 (only with signal)
+    const c = corr.value, neg = c < 0 && total > 0 && corrEnergy(), bar = $('cbar');
+    $('cv').textContent = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2); $('cv').style.color = neg ? '#ff9a2e' : COL.ink;
+    bar.style.left = (50 + Math.min(0, c) * 50) + '%'; bar.style.width = Math.abs(c) * 50 + '%'; bar.classList.toggle('neg', neg);
     const BR = 12, b = Math.max(-BR, Math.min(BR, corr.balance));
     $('bv').textContent = Math.abs(corr.balance) < 0.05 ? '0.0 dB' : (corr.balance < 0 ? 'L ' : 'R ') + fr(Math.abs(corr.balance)) + ' dB';
     $('bm').style.left = ((b + BR) / (2 * BR) * 100) + '%';
@@ -881,6 +891,7 @@
     layName = want === 'auto' ? (AUTO[devCh] || (devCh >= 16 ? '9.1.6' : devCh >= 12 ? '7.1.4' : devCh >= 8 ? '7.1' : devCh >= 6 ? '5.1' : '2.0')) : want;
     chNames = ordered(LAYOUTS[layName], ord);
     nIn = Math.max(chNames.length, 1);
+    buildPairs();
     matLoad();
     initEngines();
     for (const p of panels.values()) p.refreshSources && p.refreshSources();
@@ -965,14 +976,49 @@ registerProcessor('cap',Cap);`;
   }
   const nsetp = $('nsetp'), layWin = $('layWin'), sfsetp = $('sfsetp'), matWin = $('matWin'), SEC_NEB = document.querySelector('section.neb'), SEC_SF = document.querySelector('section.sf');
   document.body.append(nsetp, layWin, sfsetp, matWin);
-  function placeAll() { if (!sfsetp.hidden && SEC_SF.offsetParent === null) sfsetp.hidden = true; placeFloat(nsetp, SEC_NEB, 'side'); placeFloat(sfsetp, SEC_SF, 'side'); placeFloat(layWin, $('layBtn'), 'below'); placeFloat(matWin, $('matBtn'), 'below'); for (const p of panels.values()) p.place && p.place(); }
-  $('nset').addEventListener('click', () => { nsetp.hidden = !nsetp.hidden; $('nset').setAttribute('aria-pressed', !nsetp.hidden); placeAll(); });
-  $('nsetx').addEventListener('click', () => { nsetp.hidden = true; $('nset').setAttribute('aria-pressed', false); });
-  $('sfset').addEventListener('click', () => { sfsetp.hidden = !sfsetp.hidden; $('sfset').setAttribute('aria-pressed', !sfsetp.hidden); placeAll(); });
-  $('sfsetx').addEventListener('click', () => { sfsetp.hidden = true; $('sfset').setAttribute('aria-pressed', false); });
-  new ResizeObserver(placeAll).observe(SEC_SF);
-  const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; cMin.v = 1; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfcw', 'sfca', 'sfct', 'sfch', 'sfcf', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  function placeAll() {
+    for (const sec of document.querySelectorAll('main>section')) {
+      const d = sec._drawer; if (!d || d.hidden) continue;
+      if (sec.offsetParent === null || sec.hidden) sec._setOpen(false); else placeFloat(d, sec, 'side');
+    }
+    placeFloat(layWin, $('layBtn'), 'below'); placeFloat(matWin, $('matBtn'), 'below');
+  }
+  /* every panel's settings go in a drawer: a small arrow left of the title opens it beside the panel, never over it */
+  function drawerize(sec, win, closeBtn, oldBtn) {
+    if (!win) {
+      win = document.createElement('div'); win.className = 'nset floatwin'; win.hidden = true;
+      win.innerHTML = '<div class="nseth"><b></b><button class="btn sm" type="button">Close</button></div>';
+      closeBtn = win.querySelector('.nseth button');
+    }
+    win.classList.add('tooldrw'); if (oldBtn) oldBtn.remove();
+    const ctl = sec.querySelector('.ph .ctl');
+    if (ctl && ctl.children.length) {
+      const fs = document.createElement('fieldset'); fs.className = 'main'; fs.innerHTML = '<legend>Main</legend>';
+      while (ctl.firstChild) fs.append(ctl.firstChild);
+      win.querySelector('.nseth').after(fs);
+    }
+    if (ctl) ctl.textContent = '';
+    document.body.append(win);
+    const h2 = sec.querySelector('.ph h2'), arrow = document.createElement('button');
+    arrow.type = 'button'; arrow.className = 'drw'; arrow.textContent = '›'; arrow.title = 'Settings'; arrow.setAttribute('aria-label', 'Settings'); arrow.setAttribute('aria-expanded', 'false');
+    h2.prepend(arrow);
+    const setOpen = on => {
+      win.hidden = !on; arrow.setAttribute('aria-expanded', on);
+      if (on) win.querySelector('.nseth b').textContent = (sec.dataset.name || h2.textContent.replace('›', '').trim()) + ' settings';
+      placeAll();
+    };
+    arrow.addEventListener('click', e => { e.stopPropagation(); setOpen(win.hidden); });
+    arrow.addEventListener('pointerdown', e => e.stopPropagation());
+    closeBtn.addEventListener('click', () => setOpen(false));
+    sec._drawer = win; sec._setOpen = setOpen;
+    new ResizeObserver(() => { if (!win.hidden) placeAll(); }).observe(sec);
+    return win;
+  }
+  drawerize(SEC_NEB, nsetp, $('nsetx'), $('nset'));
+  drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
+  drawerize(document.querySelector('section.loud'));
+  const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
+  for (const id of ['sfct', 'sfcol', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -990,7 +1036,7 @@ registerProcessor('cap',Cap);`;
   $('focus').addEventListener('change', () => { nebClear = true; });
   const duo = () => { $('duo').hidden = $('ncm').value !== 'duo'; }; $('ncm').addEventListener('change', duo);
   $('lReset').addEventListener('click', () => { loud.resetIntegrated(); lastLoudTxt = 0; ov.lh = true; dirty = true; });
-  $('reset').addEventListener('click', () => { cMin.v = 1; cMin.t = 0; loud.reset(); for (const p of panels.values()) p.resetPeaks && p.resetPeaks(); nebClear = true; lastLoudTxt = 0; dirty = true; });
+  $('reset').addEventListener('click', () => { loud.reset(); for (const p of panels.values()) p.resetPeaks && p.resetPeaks(); nebClear = true; lastLoudTxt = 0; dirty = true; });
   const DEFSET = {};
   // write settings into the controls; a value that no longer exists falls back to the factory default
   function setVals(st) {
@@ -1000,7 +1046,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfcw', 'sfca', 'sfct', 'sfch', 'sfcf', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
