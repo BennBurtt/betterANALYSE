@@ -649,7 +649,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
   let fs = 48000, N = 8192, loud, corr, nb = N / 2 + 1, df = fs / N;
   let chR = [new Float32Array(RING), new Float32Array(RING)], wpos = 0, total = 0, anaPos = 0;
   const bufL = new Float32Array(16384), bufR = new Float32Array(16384), vL = new Float32Array(4096), vR = new Float32Array(4096);
-  let sfTau = 0.3, chMs = new Float64Array(2); // per-channel mean square (≈300 ms) for the sound field
+  let sfTau = 0.3, chMs = new Float64Array(2), chPeak = new Float64Array(2), chDisp = new Float64Array(2).fill(-120), meterT = 0; // per-channel mean square (≈300 ms) for the sound field
   let DMX = dmxWeights();
   // aliases used by the panorama: L/R downmix spectrum
   let pL = new Float64Array(nb), pR = new Float64Array(nb);
@@ -717,7 +717,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
 
   function initEngines(keepMeters) {
     nb = N / 2 + 1; df = fs / N;
-    chR = Array.from({ length: nIn }, () => new Float32Array(RING)); chMs = new Float64Array(nIn);
+    chR = Array.from({ length: nIn }, () => new Float32Array(RING)); chMs = new Float64Array(nIn); chPeak = new Float64Array(nIn); chDisp = new Float64Array(nIn).fill(-120);
     DMX = dmxWeights(); buildLoudness(); anaCache.clear();
     if (!keepMeters || !loud || loud.fs !== fs || loud.w.length !== loudRows.length) { loud = new ENG.Loudness(fs, loudRows.map(r => r.w)); corr = new ENG.Correlation(fs); corr.tau = +$('sfct').value; }
     D = Math.max(2, Math.round(fs / 6000)); fsl = fs / D;
@@ -746,7 +746,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
     const use = Math.min(nch, nIn), { wL, wR } = DMX, rows = loudRows, fl = lowF.L, fr2 = lowF.R, ms = new Float64Array(use);
     for (let i = 0, o = 0; i < n; i++, o += nch) {
       let l = 0, r = 0;
-      for (let c = 0; c < use; c++) { const v = x[o + c]; chR[c][wpos] = v; ms[c] += v * v; l += wL[c] * v; r += wR[c] * v; }
+      for (let c = 0; c < use; c++) { const v = x[o + c]; chR[c][wpos] = v; ms[c] += v * v; const av = v < 0 ? -v : v; if (av > chPeak[c]) chPeak[c] = av; l += wL[c] * v; r += wR[c] * v; }
       for (let c = use; c < nIn; c++) chR[c][wpos] = 0;
       for (let k = 0; k < rows.length; k++) { const w = rows[k].v; let s = 0; for (let c = 0; c < use; c++) if (w[c]) s += w[c] * x[o + c]; blk.m[k][i] = s; }
       blk.l[i] = l; blk.r[i] = r;
@@ -1213,28 +1213,36 @@ if (typeof module !== 'undefined') module.exports = ENG;
       g.clearRect(0, 0, W, H);
       const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az), lvOf = db => Math.max(0, Math.min(1, (db + MR) / MR));
       const mcol = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
-      // outer ring: one segment per ear-level channel, filled by its level, with peak hold
+      // channel meters: peak reading, instant attack, 20 dB/s fall (PPM-like), so short sounds show and nothing flickers on/off
+      const dtm = Math.min(0.25, (now - (meterT || now)) / 1000); meterT = now;
+      for (let c = 0; c < chDisp.length; c++) { const db = 20 * Math.log10(chPeak[c] + 1e-9); chDisp[c] = Math.max(db, chDisp[c] - 20 * dtm); chPeak[c] = 0; }
+      // outer ring: one segment per ear-level channel; the level fills the segment from its speaker outwards, coloured by level
+      const hue = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
       ear.forEach((sp, j) => {
         const prev = ear[(j - 1 + ear.length) % ear.length], next = ear[(j + 1) % ear.length];
         let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < ear.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
         if (ear.length === 1) { a0 = sp.az - 0.4; a1 = sp.az + 0.4; }
         if (ear.length === 2) { a0 = sp.az - 0.5; a1 = sp.az + 0.5; }
-        const db = 10 * Math.log10(2 * chMs[sp.i] + 1e-12), lv = lvOf(db), pk = holdPk(sp.i, db, now);
-        const s0 = a0 - Math.PI / 2 + 0.02, s1 = a1 - Math.PI / 2 - 0.02;
-        g.beginPath(); g.arc(cxp, cyp, Rr, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = 'rgba(255,90,60,.13)'; g.fill();
-        if (lv > 0) { g.beginPath(); g.arc(cxp, cyp, Rr - 14 + 14 * lv, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = mcol(db); g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1; }
-        if (isFinite(pk) && lvOf(pk) > 0) { g.beginPath(); g.arc(cxp, cyp, Rr - 14 + 14 * lvOf(pk), s0, s1); g.lineWidth = 2; g.strokeStyle = mcol(pk); g.stroke(); }
+        const db = chDisp[sp.i], lv = lvOf(db), pk = holdPk(sp.i, db, now);
+        const s0 = a0 - Math.PI / 2 + 0.02, s1 = a1 - Math.PI / 2 - 0.02, mid = (s0 + s1) / 2, half = (s1 - s0) / 2;
+        const seg = (b0, b1) => { g.beginPath(); g.arc(cxp, cyp, Rr, b0, b1); g.arc(cxp, cyp, Rr - 14, b1, b0, true); g.closePath(); };
+        seg(s0, s1); g.fillStyle = 'rgba(140,160,180,.12)'; g.fill();
+        if (lv > 0) { seg(mid - half * lv, mid + half * lv); g.fillStyle = hue(db); g.globalAlpha = 0.5 + 0.5 * lv; g.fill(); g.globalAlpha = 1; }
+        if (isFinite(pk) && lvOf(pk) > 0) {
+          g.strokeStyle = hue(pk); g.lineWidth = 2;
+          for (const a of [mid - half * lvOf(pk), mid + half * lvOf(pk)]) { g.beginPath(); g.moveTo(cxp + Math.cos(a) * (Rr - 14), cyp + Math.sin(a) * (Rr - 14)); g.lineTo(cxp + Math.cos(a) * Rr, cyp + Math.sin(a) * Rr); g.stroke(); }
+        }
       });
       // tops: small inner arcs
       for (const sp of sps.filter(s => s.top)) {
-        const db = 10 * Math.log10(2 * chMs[sp.i] + 1e-12), lv = lvOf(db), r = Rin * 0.86;
+        const db = chDisp[sp.i], lv = lvOf(db), r = Rin * 0.86;
         g.beginPath(); g.arc(cxp, cyp, r, sp.az - Math.PI / 2 - 0.22, sp.az - Math.PI / 2 + 0.22); g.lineWidth = 5; g.strokeStyle = `rgba(180,140,255,${0.15 + 0.85 * lv})`; g.stroke();
       }
       // LFE: vertical bar in the corner (not part of the field)
       if (showLfe) {
-        const db = 10 * Math.log10(2 * chMs[lfe] + 1e-12), lv = lvOf(db), pk = holdPk(lfe, db, now), bx = W - 24, bh = Math.min(120, H - 40), by = H - 22 - bh;
+        const db = chDisp[lfe], lv = lvOf(db), pk = holdPk(lfe, db, now), bx = W - 24, bh = Math.min(120, H - 40), by = H - 22 - bh;
         g.fillStyle = 'rgba(255,90,60,.13)'; g.fillRect(bx, by, 12, bh);
-        if (lv > 0) { g.fillStyle = mcol(db); g.globalAlpha = 0.85; g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.globalAlpha = 1; }
+        if (lv > 0) { g.fillStyle = mcol(db); g.globalAlpha = 0.5 + 0.5 * lv; g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.globalAlpha = 1; }
         if (isFinite(pk) && lvOf(pk) > 0) { g.fillStyle = mcol(pk); g.fillRect(bx, by + bh * (1 - lvOf(pk)) - 1, 12, 2); }
       }
       // energy shape: each channel radiates a lobe around its direction; radius = level in dB over the chosen range
@@ -1513,6 +1521,8 @@ registerProcessor('cap',Cap);`;
   $('ord').addEventListener('change', () => { store.set('betteranalyse-format', [$('fmt').value, $('ord').value]); setFormat(); });
   $('fftn').addEventListener('change', e => { N = +e.target.value; initEngines(true); });
   $('fpsT').addEventListener('change', () => { showRes(); acc = 0; });
+  const agcVis = () => { $('agc').closest('label').hidden = $('sfm').value === 'field'; };
+  $('sfm').addEventListener('change', agcVis);
   for (const id of ['ncm', 'focus', 'fgrid', 'wgrid', 'flab', 'agc', 'target', 'sfm']) $(id).addEventListener('change', () => { dirty = true; ov.lh = true; ov.neb = true; ov.vec = true; lastLoudTxt = 0; });
   const setRange = () => { NBF.min = +$('fmin').value; NBF.max = Math.max(NBF.min * 2, +$('fmax').value); nebClear = true; ov.neb = true; dirty = true; };
   $('fmin').addEventListener('change', setRange); $('fmax').addEventListener('change', setRange);
@@ -1537,7 +1547,7 @@ registerProcessor('cap',Cap);`;
     N = +$('fftn').value; NBF.min = +$('fmin').value; NBF.max = +$('fmax').value; duo();
     const f = store.get('betteranalyse-format', null); if (f) { $('fmt').value = f[0]; $('ord').value = f[1]; }
   }
-  sfTau = +$('sfresp').value;
+  sfTau = +$('sfresp').value; agcVis();
   const saveSettings = () => { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } store.set('betteranalyse-settings', st); };
   for (const k of NKEYS) { $(k).addEventListener('change', saveSettings); $(k).addEventListener('input', saveSettings); }
 
