@@ -1101,8 +1101,7 @@ registerProcessor('cap',Cap);`;
   function settle(fixed) {
     const its = LAY.filter(o => o.on && o !== fixed).sort((a, b) => a.y - b.y || a.x - b.x), placed = fixed ? [fixed] : [];
     for (const it of its) {
-      while (it.y >= 1 && !placed.some(p => hit(p, { ...it, y: it.y - 1 }))) it.y--;
-      if (it.y > 0 && it.y < 1 && !placed.some(p => hit(p, { ...it, y: 0 }))) it.y = 0;
+      // free placement: panels stay where they are put (no sliding up); only an overlap pushes one down
       while (placed.some(p => hit(p, it))) it.y++;
       placed.push(it);
     }
