@@ -631,7 +631,9 @@
   /* ================= Sound field (after iZotope Insight's Sound Field) + Lissajous ================= */
   const cVec = $('cVec'), cVecO = $('cVecO'); let vgain = 1, sfKey = '';
   function sfSpeakers() { return chNames.filter(n => n !== 'LFE' && n in AZ && (C1s('sftop') || !TOP.has(n))).map(n => ({ n, az: AZ[n] * Math.PI / 180, top: TOP.has(n), i: chIdx(n) })); }
-  const C1s = id => $(id).checked, Vs = id => +$(id).value;
+  // fixed display choices (only the useful ones are settings)
+  const SFIX = { sfrng: 40, sflobe: 6, sffill: true, sfbal: true, sfmrng: 60, sfpk: 3, sfpers: 0.7, sfdot: 1.5, sfpts: 1024, sfrings: true, sflab: true };
+  const C1s = id => id in SFIX ? SFIX[id] : $(id).checked, Vs = id => id in SFIX ? SFIX[id] : +$(id).value;
   let chPk = [];
   // peak hold per channel, in dB
   function holdPk(i, db, now) {
@@ -647,7 +649,7 @@
     const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now();
     const key = [W, H, field, chNames.join(','), RNG, C1s('sfrings'), C1s('sflab'), C1s('sftop'), showLfe].join('|');
     if (fit(cVecO, d) || ov.vec || key !== sfKey) {
-      ov.vec = false; sfKey = key; const o = ctx2(cVecO, d); o.clearRect(0, 0, W, H);
+      ov.vec = false; sfKey = key; const o = ctx2(cVecO, d); o.fillStyle = COL.bg; o.fillRect(0, 0, W, H);
       o.strokeStyle = COL.grid; o.lineWidth = 1;
       if (field) {
         const rings = RNG === 30 ? [-20, -10] : RNG === 40 ? [-30, -20, -10] : [-50, -40, -30, -20, -10];
@@ -669,7 +671,7 @@
     }
     if (!fresh && !resized) return;
     if (field) {
-      g.fillStyle = COL.bg; g.fillRect(0, 0, W, H);
+      g.clearRect(0, 0, W, H);
       const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az), lvOf = db => Math.max(0, Math.min(1, (db + MR) / MR));
       const mcol = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
       // outer ring: one segment per ear-level channel, filled by its level, with peak hold
@@ -713,7 +715,8 @@
       return;
     }
     // Lissajous on the L/R downmix
-    g.fillStyle = resized ? COL.bg : `rgba(${BG.join(',')},${(1 - Vs('sfpers')).toFixed(2)})`; g.fillRect(0, 0, W, H);
+    // fade to transparent so the grid underneath stays visible
+    if (resized) g.clearRect(0, 0, W, H); else { g.globalCompositeOperation = 'destination-out'; g.fillStyle = `rgba(0,0,0,${(1 - Vs('sfpers')).toFixed(2)})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
     const rad = Math.max(2, Math.min(W, H) / 2 - 18), n = Math.min(Vs('sfpts'), total, vL.length); readDmx(total, n, vL, vR);
     let pr = 1e-12; for (let i = 0; i < n; i++) { const a = vR[i] - vL[i], m = vL[i] + vR[i]; pr = Math.max(pr, a * a + m * m); }
     pr = Math.sqrt(pr);
@@ -739,6 +742,9 @@
   };
   const preset = () => LP[$('target').value] || LP.r128;
   const cLh = $('cLh'), cLhO = $('cLhO'); let lastLoudTxt = 0;
+  const cMin = { v: 1, t: 0 };
+  // no alert on silence: correlation means nothing without signal (below about −70 dBFS)
+  const corrEnergy = () => corr.ll + corr.rr > 1e-7 * fs * (corr.tau || 0.3);
   function updateMeters(now) {
     if (now - lastLoudTxt <= 100) return false;
     lastLoudTxt = now;
@@ -751,9 +757,17 @@
     $('lD').textContent = (isFinite(I) ? `${I - tg >= 0 ? '+' : '−'}${fr(Math.abs(I - tg))} LU · ` : '') + `target ${fr(tg, 0)} ${P.u} ±${fr(P.tol, P.tol % 1 ? 1 : 0)}`;
     $('lN').hidden = !P.dlg; $('lN').textContent = P.dlg || ''; $('lN').title = P.tip || '';
     $('lSrc').textContent = loudNote;
-    const c = corr.value; $('cv').textContent = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
-    $('cm').style.left = ((c + 1) / 2 * 100) + '%'; $('cm').style.background = c < 0 ? COL.anti : c < 0.3 ? COL.warn : COL.ok;
-    const BR = +$('sfbr').value, b = Math.max(-BR, Math.min(BR, corr.balance));
+    const c = corr.value, cw = +$('sfcw').value, ca = Math.min(+$('sfca').value, cw), hold = +$('sfch').value, nowT = performance.now();
+    $('cv').textContent = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
+    $('cm').style.left = ((c + 1) / 2 * 100) + '%'; $('cm').style.background = c < ca ? COL.anti : c < cw ? COL.warn : COL.ok;
+    $('cv').style.color = c < ca ? COL.anti : c < cw ? COL.warn : COL.ink;
+    $('cwT').style.left = ((cw + 1) / 2 * 100) + '%'; $('caT').style.left = ((ca + 1) / 2 * 100) + '%';
+    if (!hold || c <= cMin.v || nowT - cMin.t > hold * 1000) { cMin.v = c; cMin.t = nowT; }
+    $('cmin').hidden = !hold || !total; $('cmin').style.left = ((cMin.v + 1) / 2 * 100) + '%';
+    $('cmin').title = 'Lowest ' + (cMin.v >= 0 ? '+' : '−') + Math.abs(cMin.v).toFixed(2);
+    const al = total > 0 && corrEnergy() && c < ca, sfs = document.querySelector('section.sf');
+    sfs.classList.toggle('alert', al); sfs.classList.toggle('flash', al && $('sfcf').checked); $('phAl').hidden = !al;
+    const BR = 12, b = Math.max(-BR, Math.min(BR, corr.balance));
     $('bv').textContent = Math.abs(corr.balance) < 0.05 ? '0.0 dB' : (corr.balance < 0 ? 'L ' : 'R ') + fr(Math.abs(corr.balance)) + ' dB';
     $('bm').style.left = ((b + BR) / (2 * BR) * 100) + '%';
     return true;
@@ -949,8 +963,8 @@ registerProcessor('cap',Cap);`;
   $('sfset').addEventListener('click', () => { sfsetp.hidden = !sfsetp.hidden; $('sfset').setAttribute('aria-pressed', !sfsetp.hidden); placeAll(); });
   $('sfsetx').addEventListener('click', () => { sfsetp.hidden = true; $('sfset').setAttribute('aria-pressed', false); });
   new ResizeObserver(placeAll).observe(SEC_SF);
-  const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfrng', 'sfresp', 'sflobe', 'sffill', 'sfbal', 'sftop', 'sfmrng', 'sfpk', 'sflfe', 'sfpers', 'sfdot', 'sfpts', 'sfct', 'sfbr', 'sfrings', 'sflab']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; cMin.v = 1; ov.vec = true; dirty = true; lastLoudTxt = 0; };
+  for (const id of ['sfcw', 'sfca', 'sfct', 'sfch', 'sfcf', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -966,11 +980,21 @@ registerProcessor('cap',Cap);`;
   $('focus').addEventListener('change', () => { nebClear = true; });
   const duo = () => { $('duo').hidden = $('ncm').value !== 'duo'; }; $('ncm').addEventListener('change', duo);
   $('lReset').addEventListener('click', () => { loud.resetIntegrated(); lastLoudTxt = 0; ov.lh = true; dirty = true; });
-  $('reset').addEventListener('click', () => { loud.reset(); for (const p of panels.values()) p.resetPeaks && p.resetPeaks(); nebClear = true; lastLoudTxt = 0; dirty = true; });
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfrng', 'sfresp', 'sflobe', 'sffill', 'sfbal', 'sftop', 'sfmrng', 'sfpk', 'sflfe', 'sfpers', 'sfdot', 'sfpts', 'sfct', 'sfbr', 'sfrings', 'sflab', 'fftn', 'fpsT', 'target'];
+  $('reset').addEventListener('click', () => { cMin.v = 1; cMin.t = 0; loud.reset(); for (const p of panels.values()) p.resetPeaks && p.resetPeaks(); nebClear = true; lastLoudTxt = 0; dirty = true; });
+  const DEFSET = {};
+  // write settings into the controls; a value that no longer exists falls back to the factory default
+  function setVals(st) {
+    for (const k of NKEYS) if (k in st) {
+      const el = $(k);
+      if (el.type === 'checkbox') el.checked = !!st[k];
+      else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
+    }
+  }
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfcw', 'sfca', 'sfct', 'sfch', 'sfcf', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
+    for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
-    for (const k of NKEYS) if (k in st) { const el = $(k); if (el.type === 'checkbox') el.checked = !!st[k]; else el.value = st[k]; }
+    setVals(st);
     N = +$('fftn').value; NBF.min = +$('fmin').value; NBF.max = +$('fmax').value; duo();
     const f = store.get('betteranalyse-format', null); if (f) { $('fmt').value = f[0]; $('ord').value = f[1]; }
   }
@@ -1133,10 +1157,42 @@ registerProcessor('cap',Cap);`;
   const editMode = on => { document.body.classList.toggle('edit', on); layWin.hidden = !on; $('layBtn').setAttribute('aria-pressed', on); if (on) chips(); placeAll(); };
   $('layBtn').addEventListener('click', () => editMode(!document.body.classList.contains('edit')));
   $('layDone').addEventListener('click', () => editMode(false));
-  $('layReset').addEventListener('click', () => {
+  /* layout presets: panel arrangement, each panel's settings and the analyser settings (not the device, format, FFT or frame rate) */
+  const PKEY = 'betteranalyse-layout-presets', PSKIP = new Set(['fftn', 'fpsT', 'target']);
+  const userPresets = () => store.get(PKEY, {});
+  const snapshot = () => { const set = {}; for (const k of NKEYS) if (!PSKIP.has(k)) { const el = $(k); set[k] = el.type === 'checkbox' ? el.checked : el.value; } return { lay: clone(LAY), set }; };
+  function loadPreset(name) {
+    const pr = name === '' ? { lay: clone(DEF), set: DEFSET } : userPresets()[name]; if (!pr) return;
     for (const [id, P] of panels) { P.destroy ? P.destroy() : P.el.remove(); delete SEC[id]; } panels.clear();
-    LAY = clone(DEF); buildPanels(); settle(); apply(); saveLayout(); chips();
+    LAY = clone(pr.lay).filter(o => STATIC[o.type] || TYPES[o.type]);
+    for (const id of Object.keys(STATIC)) if (!LAY.some(o => o.id === id)) LAY.push({ ...DEF.find(o => o.id === id) });
+    buildPanels(); settle(); apply(); saveLayout(); chips();
+    const set = {}; for (const k in pr.set) if (!PSKIP.has(k)) set[k] = pr.set[k];
+    setVals(set);
+    for (const k of Object.keys(set)) $(k).dispatchEvent(new Event('change'));
+    saveSettings(); sfApply(); ov.neb = ov.vec = ov.lh = true; nebClear = true; dirty = true;
+    store.set('betteranalyse-layout-preset', name);
+  }
+  function presetMenu(sel) {
+    const names = Object.keys(userPresets()).sort((a, b) => a.localeCompare(b));
+    $('lpSel').innerHTML = '<option value="">Default</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    $('lpSel').value = names.includes(sel) ? sel : ''; $('lpDel').disabled = !$('lpSel').value;
+  }
+  const lpMsg = t => { $('lpMsg').textContent = t; $('lpMsg').hidden = !t; placeAll(); };
+  $('lpSel').addEventListener('change', () => { loadPreset($('lpSel').value); $('lpDel').disabled = !$('lpSel').value; lpMsg(''); });
+  $('lpSave').addEventListener('click', () => {
+    const name = $('lpName').value.trim(); if (!name) { lpMsg('Type a name first.'); $('lpName').focus(); return; }
+    if (name.toLowerCase() === 'default') { lpMsg('Default is the factory preset, pick another name.'); return; }
+    const all = userPresets(), existed = name in all; all[name] = snapshot(); store.set(PKEY, all);
+    store.set('betteranalyse-layout-preset', name); presetMenu(name); $('lpName').value = '';
+    lpMsg(existed ? `"${name}" updated.` : `"${name}" saved.`);
   });
+  $('lpName').addEventListener('keydown', e => { if (e.key === 'Enter') $('lpSave').click(); });
+  $('lpDel').addEventListener('click', () => {
+    const name = $('lpSel').value; if (!name) return;
+    const all = userPresets(); delete all[name]; store.set(PKEY, all); presetMenu(''); lpMsg(`"${name}" deleted.`);
+  });
+  presetMenu(store.get('betteranalyse-layout-preset', ''));
   window.addEventListener('resize', apply);
 
   /* ================= Start ================= */
