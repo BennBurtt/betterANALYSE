@@ -1210,7 +1210,7 @@ registerProcessor('cap',Cap);`;
   $('layDone').addEventListener('click', () => layOpen(false));
   $('moveLay').addEventListener('change', () => { document.body.classList.toggle('edit', $('moveLay').checked); apply(); });
   /* layout presets: panel arrangement, each panel's settings and the analyser settings (not the device, format, FFT or frame rate) */
-  const PKEY = 'betteranalyse-layout-presets', PSKIP = new Set(['fftn', 'fpsT', 'target']);
+  const PKEY = 'betteranalyse-layout-presets', PSKIP = new Set(['fftn', 'fpsT']);
   const userPresets = () => store.get(PKEY, {});
   const snapshot = () => { const set = {}; for (const k of NKEYS) if (!PSKIP.has(k)) { const el = $(k); set[k] = el.type === 'checkbox' ? el.checked : el.value; } return { lay: clone(LAY), set, page: PAGE }; };
   function loadPreset(name) {
@@ -1230,11 +1230,15 @@ registerProcessor('cap',Cap);`;
   function presetMenu(sel) {
     const names = Object.keys(userPresets()).sort((a, b) => a.localeCompare(b));
     $('lpSel').innerHTML = '<option value="">Default</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    $('lpSel').value = names.includes(sel) ? sel : ''; $('lpDel').disabled = !$('lpSel').value;
+    $('lpSel').value = names.includes(sel) ? sel : ''; $('lpDel').disabled = $('lpUpd').disabled = !$('lpSel').value;
   }
   const lpMsg = t => { $('lpMsg').textContent = t; $('lpMsg').hidden = !t; placeAll(); };
   $('lpFit').addEventListener('click', () => { PAGE = contentRows(); savePage(); apply(); });
-  $('lpSel').addEventListener('change', () => { loadPreset($('lpSel').value); $('lpDel').disabled = !$('lpSel').value; lpMsg(''); });
+  $('lpSel').addEventListener('change', () => { loadPreset($('lpSel').value); $('lpDel').disabled = $('lpUpd').disabled = !$('lpSel').value; lpMsg(''); });
+  $('lpUpd').addEventListener('click', () => {
+    const name = $('lpSel').value; if (!name) return;
+    const all = userPresets(); all[name] = snapshot(); store.set(PKEY, all); lpMsg(`"${name}" saved.`);
+  });
   $('lpSave').addEventListener('click', () => {
     const name = $('lpName').value.trim(); if (!name) { lpMsg('Type a name first.'); $('lpName').focus(); return; }
     if (name.toLowerCase() === 'default') { lpMsg('Default is the factory preset, pick another name.'); return; }
