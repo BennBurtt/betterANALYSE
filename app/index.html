@@ -80,6 +80,7 @@ input[type=range]{accent-color:var(--l);width:120px}
   </fieldset>
   <fieldset><legend>Field</legend>
     <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="g">Green</option><option value="r">Red</option></select></label>
+    <label class="sel">Frequencies <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
     <label class="sel">Response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
     <label class="chk"><input type="checkbox" id="sflfe" checked>LFE meter</label>
@@ -1194,6 +1195,72 @@ if (typeof module !== 'undefined') module.exports = ENG;
     if (db >= p.db || now - p.t > hold * 1000) { p.db = db; p.t = now; }
     return p.db;
   }
+  /* ---- Sound field particles (prototype): what frequencies each channel sends, Nebula-style dots and clouds ---- */
+  const PB = 28, PF0 = 30, PF1 = 16000, PN = 2048;
+  const PBF = Array.from({ length: PB + 1 }, (_, i) => PF0 * Math.pow(PF1 / PF0, i / PB)); // band edges
+  let pFFT = null, pRe = null, pIm = null, pWin = null, pDb = [], pT = 0;
+  const pHue = b => 285 * b / (PB - 1); // low = red, high = violet, like the spectrum
+  const SPR = Array.from({ length: 36 }, (_, k) => {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    const h = k * 285 / 35; gr.addColorStop(0, `hsla(${h},100%,82%,1)`); gr.addColorStop(0.35, `hsla(${h},100%,60%,.75)`); gr.addColorStop(1, `hsla(${h},100%,50%,0)`);
+    x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return c;
+  });
+  const sprite = b => SPR[Math.round(pHue(b) / 285 * 35)];
+  // per-channel band levels, 30 times a second (16 small FFTs: light)
+  function pAnalyse(now) {
+    if (now - pT < 33) return; pT = now;
+    if (!pFFT) { pFFT = ENG.makeFFT(PN); pRe = new Float64Array(PN); pIm = new Float64Array(PN); pWin = new Float64Array(PN); let ws = 0; for (let i = 0; i < PN; i++) { pWin[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (PN - 1)); ws += pWin[i]; } pWin.sc = (2 / ws) ** 2; }
+    if (pDb.length !== nIn) pDb = Array.from({ length: nIn }, () => new Float64Array(PB).fill(-120));
+    const df = fs / PN;
+    for (let c = 0; c < nIn; c++) {
+      const R = chR[c]; let p = (wpos - PN) & (RING - 1);
+      for (let i = 0; i < PN; i++, p = (p + 1) & (RING - 1)) { pRe[i] = R[p] * pWin[i]; pIm[i] = 0; }
+      pFFT(pRe, pIm);
+      for (let b = 0; b < PB; b++) {
+        const k0 = Math.max(1, Math.floor(PBF[b] / df)), k1 = Math.max(k0 + 1, Math.ceil(PBF[b + 1] / df)); let e = 0;
+        for (let k = k0; k < k1 && k < PN / 2; k++) e += pRe[k] * pRe[k] + pIm[k] * pIm[k];
+        const db = 10 * Math.log10(e * pWin.sc + 1e-14), o = pDb[c][b];
+        pDb[c][b] = db > o ? db : o + (db - o) * 0.35; // quick attack, soft release
+      }
+    }
+  }
+  let pAcc = null;
+  // draws the particles under the bubble; mode: rays | clouds | field
+  function pDraw(g, W, H, cxp, cyp, Rin, sps, mode, now) {
+    pAnalyse(now);
+    if (!pAcc || pAcc.width !== W || pAcc.height !== H) { pAcc = document.createElement('canvas'); pAcc.width = W; pAcc.height = H; }
+    const a = pAcc.getContext('2d'), RANGE = 54, lvB = db => Math.max(0, Math.min(1, (db + RANGE) / RANGE)), rnd = Math.random;
+    a.globalCompositeOperation = 'destination-out'; a.fillStyle = 'rgba(0,0,0,.28)'; a.fillRect(0, 0, W, H);
+    a.globalCompositeOperation = 'lighter';
+    const dot = (x, y, b, s, al) => { a.globalAlpha = Math.min(1, al); a.drawImage(sprite(b), x - s, y - s, 2 * s, 2 * s); };
+    const ear = sps.filter(s => !s.top);
+    if (mode === 'rays') {
+      // one ray per speaker: centre = low, edge = high; each dot is a band, brightness = its level
+      for (const sp of ear) { const D = pDb[sp.i]; if (!D) continue;
+        for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue;
+          const r = Rin * (0.14 + 0.84 * b / (PB - 1)), an = sp.az + (rnd() - 0.5) * 0.14 * (1.4 - b / PB);
+          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, b, 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
+    } else if (mode === 'clouds') {
+      // a small cloud just inside each speaker: its colours are the frequencies that channel sends
+      for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
+        let tot = 0; const w = new Float64Array(PB); for (let b = 0; b < PB; b++) { w[b] = Math.pow(10, D[b] / 10); tot += w[b]; }
+        const lvc = lvB(10 * Math.log10(tot + 1e-14)), n = Math.round(22 * lvc); if (!n) continue;
+        for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++;
+          const lv = lvB(D[b]), r = sp.top ? Rin * (0.6 + 0.14 * rnd()) : Rin * (0.74 + 0.22 * rnd()), an = sp.az + (rnd() - 0.5) * (sp.top ? 0.35 : 0.5);
+          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, b, 2.5 + 5 * lv, 0.2 + 0.7 * lv); } }
+    } else {
+      // where each frequency sits in the room: energy vector of every band over all speakers
+      for (let b = 0; b < PB; b++) { let vx = 0, vy = 0, tot = 0;
+        for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue; const e = Math.pow(10, D[b] / 10) * (sp.top ? 0.7 : 1); tot += e; vx += e * Math.sin(sp.az); vy += e * Math.cos(sp.az); }
+        const lv = lvB(10 * Math.log10(tot + 1e-14)); if (lv < 0.04) continue;
+        const mag = Math.min(1, Math.hypot(vx, vy) / (tot + 1e-30)), dir = Math.atan2(vx, vy), spread = (1 - mag) * 0.9;
+        for (let k = 0; k < 3; k++) { const an = dir + (rnd() - 0.5) * spread, r = Rin * Math.max(0.04, Math.min(0.97, 0.06 + 0.9 * mag + (rnd() - 0.5) * 0.08));
+          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, b, 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
+    }
+    a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
+    g.drawImage(pAcc, 0, 0, W, H);
+  }
+
   function renderVec(fresh) {
     const resized = fit(cVec, 1), W = cVec._w, H = cVec._h, g = ctx2(cVec, 1), cxp = W / 2, cyp = H / 2;
     const field = $('sfm').value === 'field', d = dpr(), lfe = chIdx('LFE'), showLfe = field && C1s('sflfe') && lfe >= 0;
@@ -1268,6 +1335,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
         g.fillStyle = 'rgba(140,160,180,.07)'; g.fillRect(bx, by, 12, bh);
         if (lv > 0) { g.save(); g.shadowColor = rgba(BASE, lv); g.shadowBlur = 18 * lv; g.fillStyle = rgba(lite(BASE), 0.25 + 0.75 * lv); g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.restore(); }
       }
+      const pmode = $('sfpart').value; if (pmode !== 'off') pDraw(g, W, H, cxp, cyp, Rin, sps, pmode, now);
       // energy shape: each channel radiates a lobe around its direction; radius = level in dB over the chosen range
       const NA = 180, rr = new Float64Array(NA), pw = Vs('sflobe'); let sx = 0, sy = 0, se = 0;
       for (const sp of sps) { const e = chMs[sp.i] * (sp.top ? 0.7 : 1); se += e; sx += e * Math.sin(sp.az); sy += e * Math.cos(sp.az); }
@@ -1278,7 +1346,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
       }
       g.beginPath();
       for (let k = 0; k <= NA; k++) { const a = (k % NA) / NA * 2 * Math.PI, r = (rr[(k - 1 + NA) % NA] + 2 * rr[k % NA] + rr[(k + 1) % NA]) / 4, x = cxp + Math.sin(a) * r, y = cyp - Math.cos(a) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.closePath(); if (C1s('sffill')) { g.fillStyle = 'rgba(76,198,255,.16)'; g.fill(); } g.lineWidth = 2; g.strokeStyle = COL.m; g.stroke();
+      g.closePath(); if (C1s('sffill')) { g.fillStyle = $('sfpart').value !== 'off' ? 'rgba(76,198,255,.06)' : 'rgba(76,198,255,.16)'; g.fill(); } g.lineWidth = 2; g.strokeStyle = COL.m; g.stroke();
       // balance point: energy-weighted direction
       if (C1s('sfbal') && se > 1e-12) { g.beginPath(); g.arc(cxp + sx / se * Rin, cyp - sy / se * Rin, 5, 0, 2 * Math.PI); g.fillStyle = COL.ok; g.fill(); }
       $('vg').textContent = layName;
@@ -1563,7 +1631,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfpart', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1591,7 +1659,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfpart', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
