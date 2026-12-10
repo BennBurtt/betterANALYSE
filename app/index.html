@@ -75,24 +75,31 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 <div id="sfsetp" class="nset floatwin" hidden>
   <div class="nseth"><b>Sound field settings</b><button id="sfsetx" class="btn sm" type="button">Close</button></div>
-  <fieldset><legend>View</legend>
+  <fieldset class="sfo"><legend>View</legend>
     <label class="chk"><input type="checkbox" id="sf2d">2D view</label>
     <label class="sel">View <select id="sfview" title="3D: drag to turn, double-click to reset"><option value="3d" selected>3D</option><option value="layers">Layers (heights)</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
     <label class="chk"><input type="checkbox" id="sflfe" checked>LFE meter</label>
   </fieldset>
-  <fieldset><legend>Speakers and particles: level</legend>
-    <label class="sel">Speaker colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
+  <fieldset><legend>Colour</legend>
+    <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
+  </fieldset>
+  <fieldset class="sfo"><legend>Speakers and particles: level</legend>
     <label class="chk" title="Brightness of the speakers and particles follows the loudest channel. Does not change any measurement."><input type="checkbox" id="sfag" checked>Brightness auto gain</label>
     <label class="sel">Bubble response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
   </fieldset>
-  <fieldset><legend>Particles: frequencies</legend>
+  <fieldset class="sfo"><legend>Particles: frequencies</legend>
     <label class="sel">Style <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
     <label class="sel" title="ISO 226:2003 equal-loudness contours: particles show each frequency as loud as it is heard">Loudness curve <select id="sfeq"><option value="off">Off</option><option value="40">ISO 226 · 40 phon</option><option value="60">ISO 226 · 60 phon</option><option value="80" selected>ISO 226 · 80 phon</option></select></label>
     <label class="chk"><input type="checkbox" id="sfhint" checked>Size follows frequency</label>
     <label class="sel">Colour <select id="sfpcol"><option value="freq">Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd" selected>Power / dynamics</option></select></label>
     <label class="sel">Size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>
     <label class="sel">Width <input type="range" id="sfspr" min="0.3" max="3" step="0.1" value="1"></label>
+  </fieldset>
+  <fieldset class="lso" hidden><legend>Lissajous</legend>
+    <label class="sel">Persistence <input type="range" id="sfpers" min="0" max="0.95" step="0.05" value="0.7"></label>
+    <label class="sel">Dot size <select id="sfdot"><option value="1">Small</option><option value="1.5" selected>Medium</option><option value="2.5">Large</option></select></label>
+    <label class="sel">Points <select id="sfpts"><option value="512">512</option><option value="1024" selected>1024</option><option value="2048">2048</option><option value="4096">4096</option></select></label>
   </fieldset>
   <fieldset><legend>Correlation and balance meters</legend>
     <label class="sel">Integration <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
@@ -1198,7 +1205,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
   const cVec = $('cVec'), cVecO = $('cVecO'); let vgain = 1, sfKey = '';
   function sfSpeakers() { return chNames.filter(n => n !== 'LFE' && n in AZ && (C1s('sftop') || !TOP.has(n))).map(n => ({ n, az: AZ[n] * Math.PI / 180, top: TOP.has(n), i: chIdx(n) })); }
   // fixed display choices (only the useful ones are settings)
-  const SFIX = { sfrng: 40, sflobe: 6, sffill: true, sfbal: true, sfmrng: 60, sfpk: 3, sfpers: 0.7, sfdot: 1.5, sfpts: 1024, sfrings: true, sflab: true };
+  const SFIX = { sfrng: 40, sflobe: 6, sffill: true, sfbal: true, sfmrng: 60, sfpk: 3, sfrings: true, sflab: true };
   const C1s = id => id in SFIX ? SFIX[id] : $(id).checked, Vs = id => id in SFIX ? SFIX[id] : +$(id).value;
   let chPk = [];
   // peak hold per channel, in dB
@@ -1418,6 +1425,8 @@ if (typeof module !== 'undefined') module.exports = ENG;
     cVec.addEventListener('pointerup', () => { drag = null; });
     cVec.addEventListener('dblclick', () => { camYaw = CAM0[0]; camPit = CAM0[1]; dirty = true; });
   }
+  // the colour chosen in settings, for the speakers (Sound field) and the dots (Lissajous)
+  const sfBase = () => ({ b: [70, 160, 255], gr: [170, 182, 198], p: [255, 112, 196], y: [250, 212, 70], v: [160, 112, 255], g: [70, 230, 140] }[$('sfcol').value] || [70, 160, 255]);
   function renderVec(fresh) {
     const resized = fit(cVec, 1), W = cVec._w, H = cVec._h, g = ctx2(cVec, 1), cxp = W / 2, cyp = H / 2;
     const field = $('sfm').value === 'field', d = dpr(), lfe = chIdx('LFE'), showLfe = field && C1s('sflfe') && lfe >= 0;
@@ -1456,7 +1465,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
       // auto gain: the loudest channel (LFE aside) reaches full brightness; instant up, 6 dB/s down
       { let mx = -120; sps.forEach(sp => { if (chDisp[sp.i] > mx) mx = chDisp[sp.i]; }); const tgt = Math.max(0, Math.min(60, -mx)); chOff = tgt < chOff ? tgt : chOff + Math.min(tgt - chOff, 6 * dtm); }
       // each "banana" glows with the level of its channel (brightness only); orange / red only when its pair is out of phase
-      const BASE = { b: [70, 160, 255], gr: [170, 182, 198], p: [255, 112, 196], y: [250, 212, 70], v: [160, 112, 255], g: [70, 230, 140] }[$('sfcol').value] || [70, 160, 255];
+      const BASE = sfBase();
       // colour blends smoothly (no flicker on wide, uncorrelated material): base until 0, orange at −0.3, red from −0.7
       const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, t))));
       const tint = name => { const c = pairOf(name); if (c == null || c >= 0) return BASE; return c > -0.3 ? mix(BASE, [255, 154, 46], -c / 0.3) : mix([255, 154, 46], [255, 52, 40], (-c - 0.3) / 0.4); };
@@ -1524,7 +1533,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
     vgain = target < vgain ? target : vgain + (target - vgain) * 0.06;
     const sc = rad / 2 * vgain, ds = Vs('sfdot'), dh = ds / 2;
     g.save(); g.beginPath(); g.arc(cxp, cyp, rad, 0, 2 * Math.PI); g.clip();
-    g.fillStyle = COL.l; g.globalAlpha = 0.6; g.beginPath();
+    g.fillStyle = `rgb(${sfBase().join(',')})`; g.globalAlpha = 0.6; g.beginPath();
     for (let i = 0; i < n; i++) g.rect(cxp + (vR[i] - vL[i]) * sc - dh, cyp - (vL[i] + vR[i]) * sc - dh, ds, ds);
     g.fill(); g.restore();
     $('vg').textContent = vgain > 1.05 ? `×${fr(vgain)}` : '';
@@ -1794,7 +1803,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpart', 'sfeq', 'sfhint', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpers', 'sfdot', 'sfpts', 'sfpart', 'sfeq', 'sfhint', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1804,7 +1813,12 @@ registerProcessor('cap',Cap);`;
   $('ord').addEventListener('change', () => { store.set('betteranalyse-format', [$('fmt').value, $('ord').value]); setFormat(); });
   $('fftn').addEventListener('change', e => { N = +e.target.value; initEngines(true); });
   $('fpsT').addEventListener('change', () => { showRes(); acc = 0; });
-  const agcVis = () => { $('agc').closest('label').hidden = $('sfm').value === 'field'; };
+  const agcVis = () => {
+    const f = $('sfm').value === 'field';
+    $('agc').closest('label').hidden = f;
+    document.querySelectorAll('#sfsetp .sfo').forEach(e => { e.hidden = !f; }); document.querySelectorAll('#sfsetp .lso').forEach(e => { e.hidden = f; });
+    if (typeof placeAll === 'function') placeAll();
+  };
   $('sfm').addEventListener('change', agcVis);
   for (const id of ['ncm', 'focus', 'fgrid', 'wgrid', 'flab', 'agc', 'target', 'sfm']) $(id).addEventListener('change', () => { dirty = true; ov.lh = true; ov.neb = true; ov.vec = true; lastLoudTxt = 0; });
   const setRange = () => { NBF.min = +$('fmin').value; NBF.max = Math.max(NBF.min * 2, +$('fmax').value); nebClear = true; ov.neb = true; dirty = true; };
@@ -1822,7 +1836,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfag', 'sfpart', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfag', 'sfpers', 'sfdot', 'sfpts', 'sfpart', 'sfeq', 'sfhint', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
