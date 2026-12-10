@@ -90,7 +90,7 @@ input[type=range]{accent-color:var(--l);width:120px}
   </fieldset>
   <fieldset class="sfo"><legend>Particles: frequencies</legend>
     <label class="sel">Style <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
-    <label class="sel" title="ISO 226:2003 equal-loudness contours: particles show each frequency as loud as it is heard">Loudness curve <select id="sfeq"><option value="off">Off</option><option value="40">ISO 226 · 40 phon</option><option value="60">ISO 226 · 60 phon</option><option value="80" selected>ISO 226 · 80 phon</option></select></label>
+    <label class="chk" title="Particles weighted by the ISO 226:2003 equal-loudness contours averaged over a 76–85 dB(C) mixing level: they show what is heard"><input type="checkbox" id="sfeq" checked>Loudness curve (76–85 dB)</label>
     <label class="chk"><input type="checkbox" id="sfhint" checked>Size follows frequency</label>
     <label class="sel">Colour <select id="sfpcol"><option value="freq">Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd" selected>Power / dynamics</option></select></label>
     <label class="sel">Size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>

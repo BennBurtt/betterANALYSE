@@ -663,9 +663,10 @@
   let eqKey = null, eqW = null;
   // weight in dB per particle band: −(contour level at f − contour level at 1 kHz), log-frequency interpolation
   function eqWeights() {
-    const ph = $('sfeq').value; if (ph === eqKey) return eqW; eqKey = ph;
-    if (ph === 'off') return (eqW = new Float64Array(PB));
-    const L = isoSpl(+ph), ref = L[17], w = new Float64Array(PB);
+    const on = $('sfeq').checked ? 'on' : 'off'; if (on === eqKey) return eqW; eqKey = on;
+    if (on === 'off') return (eqW = new Float64Array(PB));
+    // mixing-room listening: average of the contours for 76 to 85 phon (≈ 76–85 dB(C) at 1 kHz)
+    const LV = [76, 79, 82, 85].map(isoSpl), L = ISO_F.map((_, i) => LV.reduce((t, c) => t + c[i], 0) / LV.length), ref = L[17], w = new Float64Array(PB);
     for (let b = 0; b < PB; b++) {
       const f = Math.sqrt(PBF[b] * PBF[b + 1]); let k = 0; while (k < ISO_F.length - 2 && f > ISO_F[k + 1]) k++;
       const u = Math.max(0, Math.min(1, Math.log(f / ISO_F[k]) / Math.log(ISO_F[k + 1] / ISO_F[k])));
@@ -718,7 +719,7 @@
     }
     // auto gain: the loudest band of the loudest channel sits at full brightness (instant up, 6 dB/s down)
     let mx = -120; for (let c = 0; c < nIn; c++) { if (chIdx('LFE') === c) continue; for (let b = 0; b < PB; b++) if (pDb[c][b] > mx) mx = pDb[c][b]; }
-    const tgt = Math.max(0, Math.min(60, -mx - 3)), dtp = Math.min(0.2, (now - (pOffT || now)) / 1000); pOffT = now;
+    const tgt = Math.max(-24, Math.min(60, -mx - 3)), dtp = Math.min(0.2, (now - (pOffT || now)) / 1000); pOffT = now;
     pOff = tgt < pOff ? tgt : pOff + Math.min(tgt - pOff, 6 * dtp);
   }
   let pAcc = null;
