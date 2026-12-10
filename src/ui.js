@@ -933,7 +933,7 @@ registerProcessor('cap',Cap);`;
   }
 
   /* ================= Layout: show, move, resize, add and remove panels ================= */
-  const main = document.querySelector('main'), COLS = 24, RU = 10, GAP = 10, NARROW = 1000, KEY = 'betteranalyse-layout-v2';
+  const main = document.querySelector('main'), COLS = 24, GAP = 10, NARROW = 1000, KEY = 'betteranalyse-layout-v2';
   const SEC = {};
   const STATIC = { neb: 'Panorama', sf: 'Sound field', loud: 'Loudness' };
   main.querySelectorAll(':scope > section').forEach(el => { SEC[el.dataset.id] = el; });
@@ -956,6 +956,14 @@ registerProcessor('cap',Cap);`;
     }
   }
   const wide = () => main.clientWidth >= NARROW;
+  // row height follows the window: the whole layout fills the window height and keeps its proportions (frozen while dragging)
+  const PAD_B = 28;
+  function rowUnit() {
+    if (held) return held.ru;
+    const rows = Math.max(1, ...LAY.filter(o => o.on).map(o => o.y + o.h));
+    const avail = innerHeight - (main.getBoundingClientRect().top + scrollY) - PAD_B;
+    return Math.max(4, (avail + GAP) / rows);
+  }
   const ghost = document.createElement('div'); ghost.className = 'ghost'; main.appendChild(ghost);
   let held = null;
   const ICON_X = '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -982,7 +990,7 @@ registerProcessor('cap',Cap);`;
     }
   }
   function apply() {
-    const W = main.clientWidth, cw = (W + GAP) / COLS;
+    const W = main.clientWidth, cw = (W + GAP) / COLS, RU = rowUnit();
     main.classList.toggle('lay', wide());
     let bottom = 0;
     const order = LAY.filter(o => o.on).sort((a, b) => a.y - b.y || a.x - b.x);
@@ -994,7 +1002,7 @@ registerProcessor('cap',Cap);`;
       if (held && held.el === el) continue;
       Object.assign(el.style, { left: it.x * cw + 'px', top: it.y * RU + 'px', width: it.w * cw - GAP + 'px', height: it.h * RU - GAP + 'px', order: '' });
     }
-    main.style.height = wide() ? bottom * RU + 'px' : '';
+    main.style.height = wide() ? bottom * RU - GAP + 'px' : '';
     if (held && wide()) { const it = held.it; Object.assign(ghost.style, { display: 'block', left: it.x * cw + 'px', top: it.y * RU + 'px', width: it.w * cw - GAP + 'px', height: it.h * RU - GAP + 'px' }); }
     else ghost.style.display = 'none';
     for (const it of LAY) { const sz = SEC[it.id] && SEC[it.id].querySelector('.ehead small'); if (sz) sz.textContent = wide() ? `${it.w} × ${it.h}` : ''; }
@@ -1003,9 +1011,9 @@ registerProcessor('cap',Cap);`;
   function grab(e, id, kind) {
     if (!wide() || e.button > 0 || e.target.closest('button')) return;
     e.preventDefault();
-    const el = SEC[id], cw = (main.clientWidth + GAP) / COLS, base = clone(LAY), b0 = base.find(o => o.id === id);
+    const el = SEC[id], cw = (main.clientWidth + GAP) / COLS, RU = rowUnit(), base = clone(LAY), b0 = base.find(o => o.id === id);
     const st = { px: e.clientX, py: e.clientY, l: b0.x * cw, t: b0.y * RU, w: b0.w * cw - GAP, h: b0.h * RU - GAP };
-    held = { el, it: item(id) }; el.classList.add('drag'); el.setPointerCapture(e.pointerId);
+    held = { el, it: item(id), ru: RU }; el.classList.add('drag'); el.setPointerCapture(e.pointerId);
     const move = ev => {
       const dx = ev.clientX - st.px, dy = ev.clientY - st.py;
       const cfgs = new Map(LAY.map(o => [o.id, o.cfg]));

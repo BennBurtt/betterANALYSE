@@ -120,6 +120,8 @@ main.lay{display:block;position:relative}
 main.lay>section{position:absolute;margin:0;overflow:hidden;transition:left .16s,top .16s,width .16s,height .16s}
 main.lay>section.drag{transition:none;z-index:6;box-shadow:0 14px 40px rgba(0,0,0,.55)}
 main.lay .fig{min-height:40px!important}
+main.lay>section.loud{overflow-y:auto}
+main.lay .lgrid{grid-template-columns:repeat(auto-fit,minmax(5.2em,1fr))}
 main.lay .neb .fig,main.lay .spec .fig,main.lay .sg .fig,main.lay .vec .fig,main.lay .bc .fig{min-height:40px!important}
 .ghost{position:absolute;border:2px dashed var(--l);border-radius:8px;background:rgba(76,198,255,.07);pointer-events:none;display:none;z-index:1}
 .ehead{display:none;position:absolute;left:0;right:0;top:0;height:40px;z-index:4;align-items:center;gap:8px;padding:0 6px 0 10px;background:rgba(18,26,36,.95);border-bottom:1px solid #2a3a4c;cursor:grab;touch-action:none;font:600 15px "Barlow Semi Condensed","Arial Narrow",sans-serif}
