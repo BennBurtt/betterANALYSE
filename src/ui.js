@@ -653,6 +653,26 @@
   /* ---- Sound field particles (prototype): what frequencies each channel sends, Nebula-style dots and clouds ---- */
   const PB = 28, PF0 = 30, PF1 = 16000, PN = 2048;
   const PBF = Array.from({ length: PB + 1 }, (_, i) => PF0 * Math.pow(PF1 / PF0, i / PB)); // band edges
+  /* equal-loudness weighting (ISO 226:2003 normal equal-loudness-level contours, 20 Hz–12.5 kHz): each band is shown
+     as loud as it is heard at the chosen loudness level, relative to 1 kHz; above 12.5 kHz the last value is held */
+  const ISO_F = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500];
+  const ISO_AF = [0.532, 0.506, 0.480, 0.455, 0.432, 0.409, 0.387, 0.367, 0.349, 0.330, 0.315, 0.301, 0.288, 0.276, 0.267, 0.259, 0.253, 0.250, 0.246, 0.244, 0.243, 0.243, 0.243, 0.242, 0.242, 0.245, 0.254, 0.271, 0.301];
+  const ISO_LU = [-31.6, -27.2, -23.0, -19.1, -15.9, -13.0, -10.3, -8.1, -6.2, -4.5, -3.1, -2.0, -1.1, -0.4, 0.0, 0.3, 0.5, 0.0, -2.7, -4.1, -1.0, 1.7, 2.5, 1.2, -2.1, -7.1, -11.2, -10.7, -3.1];
+  const ISO_TF = [78.5, 68.7, 59.5, 51.1, 44.0, 37.5, 31.5, 26.5, 22.1, 17.9, 14.4, 11.4, 8.6, 6.2, 4.4, 3.0, 2.2, 2.4, 3.5, 1.7, -1.3, -4.2, -6.0, -5.4, -1.5, 6.0, 12.6, 13.9, 12.3];
+  const isoSpl = phon => ISO_F.map((_, i) => { const af = ISO_AF[i], Af = 4.47e-3 * (Math.pow(10, 0.025 * phon) - 1.15) + Math.pow(0.4 * Math.pow(10, (ISO_TF[i] + ISO_LU[i]) / 10 - 9), af); return 10 / af * Math.log10(Af) - ISO_LU[i] + 94; });
+  let eqKey = null, eqW = null;
+  // weight in dB per particle band: −(contour level at f − contour level at 1 kHz), log-frequency interpolation
+  function eqWeights() {
+    const ph = $('sfeq').value; if (ph === eqKey) return eqW; eqKey = ph;
+    if (ph === 'off') return (eqW = new Float64Array(PB));
+    const L = isoSpl(+ph), ref = L[17], w = new Float64Array(PB);
+    for (let b = 0; b < PB; b++) {
+      const f = Math.sqrt(PBF[b] * PBF[b + 1]); let k = 0; while (k < ISO_F.length - 2 && f > ISO_F[k + 1]) k++;
+      const u = Math.max(0, Math.min(1, Math.log(f / ISO_F[k]) / Math.log(ISO_F[k + 1] / ISO_F[k])));
+      w[b] = -((L[k] + (L[k + 1] - L[k]) * u) - ref);
+    }
+    return (eqW = w);
+  }
   let pFFT = null, pRe = null, pIm = null, pWin = null, pDb = [], pT = 0;
   const pHue = b => 285 * b / (PB - 1); // low = red, high = violet, like the spectrum
   const SPR = Array.from({ length: 36 }, (_, k) => {
@@ -683,7 +703,7 @@
     if (now - pT < 33) return; pT = now;
     if (!pFFT) { pFFT = ENG.makeFFT(PN); pRe = new Float64Array(PN); pIm = new Float64Array(PN); pWin = new Float64Array(PN); let ws = 0; for (let i = 0; i < PN; i++) { pWin[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (PN - 1)); ws += pWin[i]; } pWin.sc = (2 / ws) ** 2; }
     if (pDb.length !== nIn) { pDb = Array.from({ length: nIn }, () => new Float64Array(PB).fill(-120)); pSM = Array.from({ length: nIn }, () => new Float64Array(PB).fill(-120)); }
-    const df = fs / PN;
+    const df = fs / PN, EQW = eqWeights();
     for (let c = 0; c < nIn; c++) {
       const R = chR[c]; let p = (wpos - PN) & (RING - 1);
       for (let i = 0; i < PN; i++, p = (p + 1) & (RING - 1)) { pRe[i] = R[p] * pWin[i]; pIm[i] = 0; }
@@ -691,7 +711,7 @@
       for (let b = 0; b < PB; b++) {
         const k0 = Math.max(1, Math.floor(PBF[b] / df)), k1 = Math.max(k0 + 1, Math.ceil(PBF[b + 1] / df)); let e = 0;
         for (let k = k0; k < k1 && k < PN / 2; k++) e += pRe[k] * pRe[k] + pIm[k] * pIm[k];
-        const db = 10 * Math.log10(e * pWin.sc + 1e-14), o = pDb[c][b];
+        const db = 10 * Math.log10(e * pWin.sc + 1e-14) + EQW[b], o = pDb[c][b];
         pDb[c][b] = db > o ? db : o + (db - o) * 0.35; // quick attack, soft release
         pSM[c][b] += (pDb[c][b] - pSM[c][b]) * 0.06;
       }
@@ -1216,7 +1236,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpart', 'sfhint', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpart', 'sfeq', 'sfhint', 'sfpcol', 'sfpsz', 'sfspr', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
