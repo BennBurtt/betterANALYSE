@@ -49,6 +49,7 @@ input[type=range]{accent-color:var(--l);width:120px}
 #status{color:var(--ink)}
 label.chk.off{opacity:.4;pointer-events:none}
 .bar .endr{margin-left:auto}
+#layBtn.laybtn{margin-left:18px;border-color:var(--l);box-shadow:inset 0 0 0 0.5px var(--l)}
 .credit{margin:0}.credit a{color:var(--dim);text-decoration:none;border-bottom:1px solid #2f3e50}.credit a:hover{color:var(--ink);border-color:var(--l)}
 #status.warn{color:var(--anti)}
 @media(max-width:600px){h1{font-size:22px}select{font-size:16px}}
@@ -65,7 +66,7 @@ label.chk.off{opacity:.4;pointer-events:none}
   <div class="grp">
     <label class="sel">FFT <select id="fftn"><option>4096</option><option selected>8192</option><option>16384</option></select></label>
     <label class="sel">FPS <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
-    <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
+    <button id="layBtn" class="btn laybtn" type="button" aria-pressed="false">Layout</button>
   </div>
   <label class="chk endr"><input type="checkbox" id="moveLay">Move panels</label>
 </header>
