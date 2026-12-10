@@ -1296,17 +1296,18 @@ if (typeof module !== 'undefined') module.exports = ENG;
   const CAM0 = [0, 0.55]; let camYaw = CAM0[0], camPit = CAM0[1];
   const EL_TOP = Math.PI / 4; // top speakers at 45° (ITU-R BS.2051 upper layer)
   function sf3D(g, W, H, sps, view, tint, BASE, lvOf, now, pmode, lfeW) {
-    const Wd = W - lfeW, layers = view === 'layers';
+    // same size and centre whether the LFE meter is shown or not: room for it is kept on both sides
+    const Wd = W - 80, layers = view === 'layers';
     const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`, lite = c => c.map(v => Math.round(v + (255 - v) * 0.55));
     // projection of (azimuth, layer, r in 0..1 within the layer) to the screen; returns [x, y, scale, depth]
     let proj, P3 = null;
     if (layers) {
-      const R = Math.max(20, Math.min(Wd / 4 - 26, H / 2 - 34)), cL = [Wd * 0.26, H / 2 - 4], cT = [Wd * 0.74, H / 2 - 4];
+      const R = Math.max(20, Math.min(Wd / 4 - 26, H / 2 - 34)), cL = [W / 2 - Wd * 0.24, H / 2 - 4], cT = [W / 2 + Wd * 0.24, H / 2 - 4];
       proj = (az, top, r) => { const c = top ? cT : cL; return [c[0] + Math.sin(az) * r * R, c[1] - Math.cos(az) * r * R, R / 110, 0]; };
       g.font = FONT; g.fillStyle = COL.dim; g.textAlign = 'center'; g.fillText('Ear level', cL[0], H - 8); g.fillText('Height', cT[0], H - 8);
     } else {
       const yaw = camYaw, pit = camPit, cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit);
-      const top = Math.max(cp + 0.25 * spt, spt), bot = spt, SC = Math.max(20, Math.min(Wd / 2.5, (H - 36) / (top + bot + 0.15))), cx0 = Wd / 2, cy0 = 18 + top * SC;
+      const top = Math.max(cp + 0.25 * spt, spt), bot = spt, SC = Math.max(20, Math.min(Wd / 2.5, (H - 36) / (top + bot + 0.15))), cx0 = W / 2, cy0 = 18 + top * SC;
       P3 = (x, y, z) => { const X = x * cyw - y * syw, Y = x * syw + y * cyw, up = z * cp + Y * spt, dp = Y * cp - z * spt, s = 3.4 / (3.4 + dp); return [cx0 + X * s * SC, cy0 - up * s * SC, s * SC / 110, dp]; };
       proj = (az, top, r) => { const k = top ? Math.cos(EL_TOP) : 1; return P3(Math.sin(az) * r * k, Math.cos(az) * r * k, top ? Math.sin(EL_TOP) : 0); };
     }
@@ -1396,7 +1397,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
   function renderVec(fresh) {
     const resized = fit(cVec, 1), W = cVec._w, H = cVec._h, g = ctx2(cVec, 1), cxp = W / 2, cyp = H / 2;
     const field = $('sfm').value === 'field', d = dpr(), lfe = chIdx('LFE'), showLfe = field && C1s('sflfe') && lfe >= 0;
-    const Rr = Math.max(20, Math.min(W - (showLfe ? 40 : 0), H) / 2 - 30), Rin = Rr - 26; // outer ring = channel meters; inside = field
+    const Rr = Math.max(20, Math.min(W - 80, H) / 2 - 30), Rin = Rr - 26; // outer ring = channel meters; inside = field
     const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now(), sv = $('sfview').value, v3 = field && !$('sf2d').checked && (sv === '3d' || (sv === 'layers' && sfSpeakers().some(s => s.top)));
     const key = [W, H, field, v3, chNames.join(','), RNG, C1s('sfrings'), C1s('sflab'), C1s('sftop'), showLfe].join('|');
     if (fit(cVecO, d) || ov.vec || key !== sfKey) {
