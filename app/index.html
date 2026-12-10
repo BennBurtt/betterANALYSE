@@ -80,6 +80,7 @@ input[type=range]{accent-color:var(--l);width:120px}
   </fieldset>
   <fieldset><legend>Field</legend>
     <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="g">Green</option><option value="r">Red</option></select></label>
+    <label class="sel">Heights view <select id="sfview"><option value="flat">Flat</option><option value="layers">Layers</option><option value="3d" selected>3D</option><option value="dome">Dome (drag)</option></select></label>
     <label class="sel">Frequencies <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
     <label class="sel">Response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
@@ -1261,16 +1262,118 @@ if (typeof module !== 'undefined') module.exports = ENG;
     g.drawImage(pAcc, 0, 0, W, H);
   }
 
+  /* ---- Sound field with heights (prototype): Layers (two plans side by side), 3D (fixed oblique), Dome (drag to turn) ---- */
+  let camYaw = 0.5, camPit = 0.7;
+  const EL_TOP = Math.PI / 4; // top speakers at 45° (ITU-R BS.2051 upper layer)
+  function sf3D(g, W, H, sps, view, tint, BASE, lvOf, now, pmode, lfeW) {
+    const Wd = W - lfeW, layers = view === 'layers';
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`, lite = c => c.map(v => Math.round(v + (255 - v) * 0.55));
+    // projection of (azimuth, layer, r in 0..1 within the layer) to the screen; returns [x, y, scale, depth]
+    let proj, P3 = null;
+    if (layers) {
+      const R = Math.max(20, Math.min(Wd / 4 - 26, H / 2 - 34)), cL = [Wd * 0.26, H / 2 - 4], cT = [Wd * 0.74, H / 2 - 4];
+      proj = (az, top, r) => { const c = top ? cT : cL; return [c[0] + Math.sin(az) * r * R, c[1] - Math.cos(az) * r * R, R / 110, 0]; };
+      g.font = FONT; g.fillStyle = COL.dim; g.textAlign = 'center'; g.fillText('Ear level', cL[0], H - 8); g.fillText('Height', cT[0], H - 8);
+    } else {
+      const yaw = view === 'dome' ? camYaw : 0, pit = view === 'dome' ? camPit : 0.55, cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit);
+      const top = Math.max(cp + 0.25 * spt, spt), bot = spt, SC = Math.max(20, Math.min(Wd / 2.5, (H - 36) / (top + bot + 0.15))), cx0 = Wd / 2, cy0 = 18 + top * SC;
+      P3 = (x, y, z) => { const X = x * cyw - y * syw, Y = x * syw + y * cyw, up = z * cp + Y * spt, dp = Y * cp - z * spt, s = 3.4 / (3.4 + dp); return [cx0 + X * s * SC, cy0 - up * s * SC, s * SC / 110, dp]; };
+      proj = (az, top, r) => { const k = top ? Math.cos(EL_TOP) : 1; return P3(Math.sin(az) * r * k, Math.cos(az) * r * k, top ? Math.sin(EL_TOP) : 0); };
+    }
+    const path = (pts, close) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); };
+    const ring = (top, r) => Array.from({ length: 73 }, (_, i) => proj(i / 72 * 2 * Math.PI, top, r));
+    const hasTop = sps.some(s => s.top), layersOn = hasTop ? [false, true] : [false];
+    // grid: dB rings per layer, dome meridians in 3D
+    g.lineWidth = 1;
+    for (const top of layersOn) for (const r of [0.33, 0.66, 1]) { g.strokeStyle = r === 1 ? 'rgba(120,140,160,.28)' : 'rgba(120,140,160,.14)'; path(ring(top, r), true); g.stroke(); }
+    if (P3) {
+      g.strokeStyle = 'rgba(120,140,160,.12)';
+      for (let k = 0; k < 8; k++) { const az = k * Math.PI / 4; path(Array.from({ length: 19 }, (_, i) => { const el = i / 18 * Math.PI / 2; return P3(Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)); })); g.stroke(); }
+      for (const sp of sps.filter(s => s.top)) { const a = proj(sp.az, true, 1), b = proj(sp.az, false, Math.cos(EL_TOP)); g.setLineDash([3, 4]); g.strokeStyle = 'rgba(180,140,255,.25)'; path([a, b]); g.stroke(); g.setLineDash([]); }
+    }
+    // particles (same three styles), placed in each layer
+    if (pmode !== 'off') pDraw3(g, W, H, sps, pmode, proj, now);
+    // energy shape of each layer
+    const RNG = 40;
+    const shape = top => {
+      const L = sps.filter(s => s.top === top); if (!L.length) return null;
+      const NA = 120, pts = [];
+      for (let k = 0; k < NA; k++) { const a = k / NA * 2 * Math.PI; let e = 0; for (const sp of L) { const c = Math.cos(a - sp.az); if (c > 0) e += chMs[sp.i] * c ** 6; } pts.push(proj(a, top, 0.84 * Math.max(0.03, Math.min(1, (10 * Math.log10(2 * e + 1e-12) + RNG) / RNG)))); }
+      return pts;
+    };
+    // bananas: thick glowing arcs on each layer's outer ring, sorted back to front
+    const arcs = [];
+    for (const top of layersOn) {
+      const L = sps.filter(s => s.top === top).sort((a, b) => a.az - b.az);
+      L.forEach((sp, j) => {
+        const prev = L[(j - 1 + L.length) % L.length], next = L[(j + 1) % L.length];
+        let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < L.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
+        if (L.length <= 2) { a0 = sp.az - 0.5; a1 = sp.az + 0.5; }
+        if (top) { a0 = Math.max(a0, sp.az - 0.42); a1 = Math.min(a1, sp.az + 0.42); }
+        const pts = Array.from({ length: 13 }, (_, i) => proj(a0 + 0.03 + (a1 - a0 - 0.06) * i / 12, top, 1));
+        arcs.push({ sp, pts, depth: pts[6][3], j });
+      });
+    }
+    arcs.sort((a, b) => b.depth - a.depth);
+    for (const { sp, pts, j } of arcs) {
+      const lv = lvOf(chDisp[sp.i]), col = tint(sp.n), sc = pts[6][2], wdt = 11 * sc;
+      const shimmer = 1 + 0.07 * lv * Math.sin(now / 90 + j * 2.1) * Math.sin(now / 157 + j);
+      g.lineCap = 'butt'; path(pts); g.lineWidth = wdt; g.strokeStyle = 'rgba(140,160,180,.08)'; g.stroke();
+      g.save(); path(pts); g.lineWidth = wdt; g.strokeStyle = rgba(lite(col), (0.1 + 0.9 * Math.pow(lv, 1.25)) * shimmer); g.shadowColor = rgba(col, 0.95 * lv); g.shadowBlur = 26 * lv; g.stroke(); g.restore();
+      if (lv > 0.25) { g.save(); path(pts); g.lineWidth = 1.5; g.strokeStyle = `rgba(255,255,255,${(0.75 * (lv - 0.25) / 0.75 * shimmer).toFixed(3)})`; g.shadowColor = rgba(lite(col), 1); g.shadowBlur = 10; g.stroke(); g.restore(); }
+      const lp = proj(sp.az, sp.top, 1.17); g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = sp.top ? COL.s : COL.dim; g.fillText(sp.n, lp[0], lp[1]);
+    }
+    // bubbles and balance point last, so nothing covers them
+    for (const top of layersOn) { const pts = shape(top); if (!pts) continue; path(pts, true); g.fillStyle = pmode !== 'off' ? 'rgba(76,198,255,.06)' : 'rgba(76,198,255,.14)'; g.fill(); g.lineWidth = 2; g.strokeStyle = top ? COL.s : COL.m; g.stroke(); }
+    let vx = 0, vy = 0, vz = 0, se = 0;
+    for (const sp of sps) { const e = chMs[sp.i], el = sp.top ? EL_TOP : 0; se += e; vx += e * Math.sin(sp.az) * Math.cos(el); vy += e * Math.cos(sp.az) * Math.cos(el); vz += e * Math.sin(el); }
+    if (se > 1e-12) {
+      vx /= se; vy /= se; vz /= se;
+      if (P3) { const p = P3(vx, vy, vz), f = P3(vx, vy, 0); g.setLineDash([2, 3]); g.strokeStyle = 'rgba(95,211,138,.6)'; g.lineWidth = 1; path([f, p]); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(f[0], f[1], 2.5, 0, 2 * Math.PI); g.fillStyle = 'rgba(95,211,138,.5)'; g.fill(); g.beginPath(); g.arc(p[0], p[1], 5, 0, 2 * Math.PI); g.fillStyle = COL.ok; g.fill(); }
+      else for (const top of layersOn) { let x = 0, y = 0, e = 0; for (const sp of sps.filter(s => s.top === top)) { x += chMs[sp.i] * Math.sin(sp.az); y += chMs[sp.i] * Math.cos(sp.az); e += chMs[sp.i]; } if (e < 1e-12) continue; const p = proj(Math.atan2(x, y), top, Math.hypot(x, y) / e); g.beginPath(); g.arc(p[0], p[1], 5, 0, 2 * Math.PI); g.fillStyle = COL.ok; g.fill(); }
+    }
+  }
+  // particles for the layered / 3D views: same three styles as the flat view
+  let pAcc3 = null;
+  function pDraw3(g, W, H, sps, mode, proj, now) {
+    pAnalyse(now);
+    if (!pAcc3 || pAcc3.width !== W || pAcc3.height !== H) { pAcc3 = document.createElement('canvas'); pAcc3.width = W; pAcc3.height = H; }
+    const a = pAcc3.getContext('2d'), RANGE = 54, lvB = db => Math.max(0, Math.min(1, (db + RANGE) / RANGE)), rnd = Math.random;
+    a.globalCompositeOperation = 'destination-out'; a.fillStyle = 'rgba(0,0,0,.28)'; a.fillRect(0, 0, W, H); a.globalCompositeOperation = 'lighter';
+    const dot = (p, b, s, al) => { const z = s * p[2] * 1.1; a.globalAlpha = Math.min(1, al); a.drawImage(sprite(b), p[0] - z, p[1] - z, 2 * z, 2 * z); };
+    if (mode === 'rays') {
+      for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
+        for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue; dot(proj(sp.az + (rnd() - 0.5) * 0.12, sp.top, 0.12 + 0.8 * b / (PB - 1)), b, 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
+    } else if (mode === 'clouds') {
+      for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
+        let tot = 0; const w = new Float64Array(PB); for (let b = 0; b < PB; b++) { w[b] = Math.pow(10, D[b] / 10); tot += w[b]; }
+        const n = Math.round(22 * lvB(10 * Math.log10(tot + 1e-14)));
+        for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++; dot(proj(sp.az + (rnd() - 0.5) * 0.45, sp.top, 0.72 + 0.2 * rnd()), b, 2.5 + 5 * lvB(D[b]), 0.2 + 0.7 * lvB(D[b])); } }
+    } else {
+      for (const top of [false, true]) { const L = sps.filter(s => s.top === top); if (!L.length) continue;
+        for (let b = 0; b < PB; b++) { let vx = 0, vy = 0, tot = 0; for (const sp of L) { const D = pDb[sp.i]; if (!D) continue; const e = Math.pow(10, D[b] / 10); tot += e; vx += e * Math.sin(sp.az); vy += e * Math.cos(sp.az); }
+          const lv = lvB(10 * Math.log10(tot + 1e-14)); if (lv < 0.04) continue; const mag = Math.min(1, Math.hypot(vx, vy) / (tot + 1e-30)), dir = Math.atan2(vx, vy);
+          for (let k = 0; k < 3; k++) dot(proj(dir + (rnd() - 0.5) * (1 - mag) * 0.9, top, Math.max(0.04, Math.min(0.95, 0.06 + 0.86 * mag + (rnd() - 0.5) * 0.08))), b, 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
+    }
+    a.globalAlpha = 1; a.globalCompositeOperation = 'source-over'; g.drawImage(pAcc3, 0, 0, W, H);
+  }
+
+  {
+    let drag = null;
+    cVec.addEventListener('pointerdown', e => { if ($('sfview').value !== 'dome' || $('sfm').value !== 'field') return; drag = [e.clientX, e.clientY, camYaw, camPit]; cVec.setPointerCapture(e.pointerId); });
+    cVec.addEventListener('pointermove', e => { if (!drag) return; camYaw = drag[2] + (e.clientX - drag[0]) * 0.008; camPit = Math.max(0.15, Math.min(1.5, drag[3] + (e.clientY - drag[1]) * 0.006)); dirty = true; });
+    cVec.addEventListener('pointerup', () => { drag = null; });
+  }
   function renderVec(fresh) {
     const resized = fit(cVec, 1), W = cVec._w, H = cVec._h, g = ctx2(cVec, 1), cxp = W / 2, cyp = H / 2;
     const field = $('sfm').value === 'field', d = dpr(), lfe = chIdx('LFE'), showLfe = field && C1s('sflfe') && lfe >= 0;
     const Rr = Math.max(20, Math.min(W - (showLfe ? 40 : 0), H) / 2 - 30), Rin = Rr - 26; // outer ring = channel meters; inside = field
-    const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now();
-    const key = [W, H, field, chNames.join(','), RNG, C1s('sfrings'), C1s('sflab'), C1s('sftop'), showLfe].join('|');
+    const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now(), v3 = field && $('sfview').value !== 'flat' && C1s('sftop') && sfSpeakers().some(s => s.top);
+    const key = [W, H, field, v3, chNames.join(','), RNG, C1s('sfrings'), C1s('sflab'), C1s('sftop'), showLfe].join('|');
     if (fit(cVecO, d) || ov.vec || key !== sfKey) {
       ov.vec = false; sfKey = key; const o = ctx2(cVecO, d); o.fillStyle = COL.bg; o.fillRect(0, 0, W, H);
       o.strokeStyle = COL.grid; o.lineWidth = 1;
-      if (field) {
+      if (field && !v3) {
         const rings = RNG === 30 ? [-20, -10] : RNG === 40 ? [-30, -20, -10] : [-50, -40, -30, -20, -10];
         if (C1s('sfrings')) {
           for (const db of rings.concat([0])) { o.beginPath(); o.arc(cxp, cyp, Rin * (db + RNG) / RNG, 0, 2 * Math.PI); o.globalAlpha = db ? 1 : 0.6; o.stroke(); }
@@ -1280,7 +1383,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
         for (const sp of sfSpeakers()) if (!sp.top) { o.beginPath(); o.moveTo(cxp, cyp); o.lineTo(cxp + Math.sin(sp.az) * Rr, cyp - Math.cos(sp.az) * Rr); o.stroke(); }
         if (C1s('sflab')) for (const sp of sfSpeakers()) { const r = sp.top ? Rin * 0.78 : Rr + 14; label(o, sp.n, cxp + Math.sin(sp.az) * r, cyp - Math.cos(sp.az) * r, 'center', sp.top ? COL.s : COL.dim); }
         if (showLfe) label(o, 'LFE', W - 18, H - 10, 'center');
-      } else {
+      } else if (!field) {
         const rad = Math.max(2, Math.min(W, H) / 2 - 18);
         o.beginPath(); o.arc(cxp, cyp, rad, 0, 2 * Math.PI);
         for (const a of [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4]) { o.moveTo(cxp - rad * Math.cos(a), cyp - rad * Math.sin(a)); o.lineTo(cxp + rad * Math.cos(a), cyp + rad * Math.sin(a)); }
@@ -1314,7 +1417,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
           g.strokeStyle = `rgba(255,255,255,${(0.75 * (lv - 0.25) / 0.75 * shimmer).toFixed(3)})`; g.shadowColor = rgba(lite(col), 1); g.shadowBlur = 10; g.stroke(); g.restore();
         }
       };
-      ear.forEach((sp, j) => {
+      if (!v3) ear.forEach((sp, j) => {
         const prev = ear[(j - 1 + ear.length) % ear.length], next = ear[(j + 1) % ear.length];
         let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < ear.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
         if (ear.length === 1) { a0 = sp.az - 0.4; a1 = sp.az + 0.4; }
@@ -1324,7 +1427,7 @@ if (typeof module !== 'undefined') module.exports = ENG;
         glowArc(Rr - 14, Rr, s0, s1, tint(sp.n), lvOf(chDisp[sp.i]), j);
       });
       // tops: small inner bananas, same rule
-      sps.filter(s => s.top).forEach((sp, j) => {
+      if (!v3) sps.filter(s => s.top).forEach((sp, j) => {
         const r = Rin * 0.86, b0 = sp.az - Math.PI / 2 - 0.22, b1 = sp.az - Math.PI / 2 + 0.22;
         g.beginPath(); g.arc(cxp, cyp, r + 3, b0, b1); g.arc(cxp, cyp, r - 3, b1, b0, true); g.closePath(); g.fillStyle = 'rgba(140,160,180,.07)'; g.fill();
         glowArc(r - 3, r + 3, b0, b1, tint(sp.n), lvOf(chDisp[sp.i]), j + 20);
@@ -1335,7 +1438,9 @@ if (typeof module !== 'undefined') module.exports = ENG;
         g.fillStyle = 'rgba(140,160,180,.07)'; g.fillRect(bx, by, 12, bh);
         if (lv > 0) { g.save(); g.shadowColor = rgba(BASE, lv); g.shadowBlur = 18 * lv; g.fillStyle = rgba(lite(BASE), 0.25 + 0.75 * lv); g.fillRect(bx, by + bh * (1 - lv), 12, bh * lv); g.restore(); }
       }
-      const pmode = $('sfpart').value; if (pmode !== 'off') pDraw(g, W, H, cxp, cyp, Rin, sps, pmode, now);
+      const pmode = $('sfpart').value;
+      if (v3) { sf3D(g, W, H, sps, $('sfview').value, tint, BASE, lvOf, now, pmode, showLfe ? 40 : 0); $('vg').textContent = layName; return; }
+      if (pmode !== 'off') pDraw(g, W, H, cxp, cyp, Rin, sps, pmode, now);
       // energy shape: each channel radiates a lobe around its direction; radius = level in dB over the chosen range
       const NA = 180, rr = new Float64Array(NA), pw = Vs('sflobe'); let sx = 0, sy = 0, se = 0;
       for (const sp of sps) { const e = chMs[sp.i] * (sp.top ? 0.7 : 1); se += e; sx += e * Math.sin(sp.az); sy += e * Math.cos(sp.az); }
@@ -1631,7 +1736,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfpart', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfpart', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1659,7 +1764,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfpart', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfpart', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
