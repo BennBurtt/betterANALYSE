@@ -28,7 +28,6 @@
     fire: mkMap([[0, BG], [0.2, [60, 8, 40]], [0.42, [150, 20, 40]], [0.62, [226, 90, 20]], [0.82, [250, 200, 60]], [1, [255, 255, 235]]]),
     spec: mkMap([[0, BG], [0.14, [40, 10, 90]], [0.3, [20, 60, 200]], [0.46, [20, 180, 200]], [0.62, [60, 210, 80]], [0.78, [240, 220, 40]], [0.9, [250, 110, 30]], [1, [255, 40, 40]]]),
     green: mkMap([[0, BG], [0.3, [10, 70, 30]], [0.6, [40, 170, 70]], [0.85, [150, 240, 140]], [1, [240, 255, 235]]]),
-    bp: mkMap([[0, BG], [0.2, [14, 24, 92]], [0.42, [36, 64, 196]], [0.62, [112, 72, 220]], [0.8, [196, 90, 220]], [1, [255, 230, 255]]]),
     mono: mkMap([[0, BG], [1, [245, 248, 252]]])
   };
 
@@ -503,95 +502,12 @@
       const win = q('sgwin'), V = c => q(c).value, C1 = c => q(c).checked;
       let img = document.createElement('canvas'), vals = null, head = -1, filled = 0, acc = 0, key = '', F = null, BL = null, BH = null, TL = null, LUT = null, lutKey = '';
       const scaleOf = () => {
-        const sc = V('sgscale'), fmax = Math.min(+V('sgfmax'), fs * 0.4999), fmin = Math.min(sc === 'xlog' ? Math.min(10, +V('sgfmin')) : +V('sgfmin'), fmax / 2);
-        // Mel (O'Shaughnessy), Bark (Traunmüller 1990); Extended Log = log scale reaching down to 10 Hz
-        const w = sc === 'lin' ? f => f : sc === 'mel' ? f => Math.log(1 + f / 700) : sc === 'bark' ? f => 26.81 * f / (1960 + f) - 0.53 : f => Math.log(f);
-        const iw = sc === 'lin' ? u => u : sc === 'mel' ? u => 700 * (Math.exp(u) - 1) : sc === 'bark' ? u => 1960 * (u + 0.53) / (26.28 - u) : u => Math.exp(u);
+        const fmax = Math.min(+V('sgfmax'), fs * 0.4999), fmin = Math.min(+V('sgfmin'), fmax / 2), sc = V('sgscale');
+        const w = sc === 'lin' ? f => f : sc === 'mel' ? f => Math.log(1 + f / 700) : f => Math.log(f);
+        const iw = sc === 'lin' ? u => u : sc === 'mel' ? u => 700 * (Math.exp(u) - 1) : u => Math.exp(u);
         const a = w(fmin), b = w(fmax);
         return { fmin, fmax, at: t => iw(a + (b - a) * t), pos: f => (w(f) - a) / (b - a) };
       };
-      /* own STFT engine: window, FFT size, zero padding, time overlap, multi-resolution; CPU kept under a budget */
-      const SG_BUDGET = 2e7; // FFT work per second (N·log2 N units), about 5 % of one core
-      const sgSizes = (type, n) => type === 'multi' ? [Math.min(4 * n, 32768), n, Math.max(128, n / 4)] : [n];
-      const sgLoad = (type, n, pad, ov) => sgSizes(type, n).reduce((t, z) => { const M = z * pad; return t + fs * ov / z * M * Math.log2(M); }, 0);
-      const I0 = x => { let s = 1, t = 1; for (let k = 1; k < 60; k++) { t *= (x / (2 * k)) ** 2; s += t; if (t < 1e-14 * s) break; } return s; };
-      const winFn = id => {
-        const c = Math.cos, P2 = 2 * Math.PI;
-        if (id[0] === 'k') { const b = +id.slice(1), d = I0(b); return x => I0(b * Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 2))) / d; }
-        if (id[0] === 'g') { const al = Math.sqrt(2 * (+id.slice(1)) * Math.LN10 / 20); return x => Math.exp(-0.5 * (al * (2 * x - 1)) ** 2); }
-        return { rect: () => 1, bart: x => 1 - Math.abs(2 * x - 1), hamm: x => 0.54 - 0.46 * c(P2 * x), hann: x => 0.5 - 0.5 * c(P2 * x),
-          black: x => 0.42 - 0.5 * c(P2 * x) + 0.08 * c(2 * P2 * x), cos3: x => Math.sin(Math.PI * x) ** 3,
-          bh: x => 0.35875 - 0.48829 * c(P2 * x) + 0.14128 * c(2 * P2 * x) - 0.01168 * c(3 * P2 * x) }[id] || (x => 1);
-      };
-      let ST = null, stKey = '';
-      const RS = 65536;
-      // grey out the choices that would go over the CPU budget, and step down a saved combination that no longer fits
-      const gate = () => {
-        const t = V('sgtype'), sel = { n: q('sgfft'), pad: q('sgpad'), ov: q('sgov') };
-        const cur = () => ({ t, n: +sel.n.value, pad: +sel.pad.value, ov: +sel.ov.value });
-        let c = cur(), guard = 0;
-        while (sgLoad(c.t, c.n, c.pad, c.ov) > SG_BUDGET && guard++ < 20) {
-          if (c.ov > 1) sel.ov.value = String(c.ov / 2); else if (c.pad > 1) sel.pad.value = String(c.pad / 2); else sel.n.value = String(c.n / 2);
-          c = cur(); item.cfg.sgov = sel.ov.value; item.cfg.sgpad = sel.pad.value; item.cfg.sgfft = sel.n.value; saveLayout();
-        }
-        for (const o of sel.n.options) o.disabled = sgLoad(t, +o.value, c.pad, c.ov) > SG_BUDGET;
-        for (const o of sel.pad.options) o.disabled = sgLoad(t, c.n, +o.value, c.ov) > SG_BUDGET;
-        for (const o of sel.ov.options) o.disabled = sgLoad(t, c.n, c.pad, +o.value) > SG_BUDGET;
-        for (const o of q('sgtype').options) o.disabled = sgLoad(o.value, c.n, c.pad, c.ov) > SG_BUDGET;
-        const pc = Math.round(100 * sgLoad(t, c.n, c.pad, c.ov) / SG_BUDGET);
-        q('sgcpuv').textContent = pc + ' %'; q('sgcpub').style.width = Math.min(100, pc) + '%'; q('sgcpub').style.background = pc > 80 ? COL.warn : COL.ok;
-      };
-      const stBuild = () => {
-        const k = [fs, V('sgtype'), V('sgfft'), V('sgpad'), V('sgov'), V('sgwfn'), P.src(), V('sgch'), nIn, chNames.join(',')].join('|');
-        if (k === stKey && ST) return; stKey = k; gate();
-        const pad = +V('sgpad'), ov = +V('sgov'), wf = winFn(V('sgwfn'));
-        const res = sgSizes(V('sgtype'), +V('sgfft')).map(z => {
-          const M = z * pad, win = new Float64Array(z); let ws = 0;
-          for (let i = 0; i < z; i++) { win[i] = wf(z > 1 ? i / (z - 1) : 0.5); ws += win[i]; }
-          return { z, M, hop: Math.max(1, Math.round(z / ov)), next: -1, fft: ENG.makeFFT(M), win, sc2: (2 / ws) ** 2, re: new Float64Array(M), im: new Float64Array(M),
-            nb: M / 2 + 1, pmax: new Float64Array(M / 2 + 1), pl: new Float64Array(M / 2 + 1), cum: new Float64Array(M / 2 + 2), fresh: false, df: fs / M };
-        });
-        const src = P.src(), mono = src !== 'dmx' && !src.includes('|');
-        ST = { res, ring: new Float32Array(RS), pos: -1, w: sourceWeights(src), ch: mono ? 'l' : V('sgch') };
-        key = ''; // rows depend on the resolutions
-      };
-      // pull new samples of the chosen source/channel into the local ring, then run every frame that is due
-      const stRun = end => {
-        const { ring, w: { wL, wR }, ch, res } = ST, nch = Math.min(nIn, wL.length);
-        if (ST.pos < 0 || end - ST.pos > RS / 2) ST.pos = Math.max(0, end - RS / 2);
-        for (let i = ST.pos; i < end; i++) {
-          const p = (wpos - (total - i)) & (RING - 1); let l = 0, r = 0;
-          for (let c = 0; c < nch; c++) { const x = chR[c][p]; if (wL[c]) l += wL[c] * x; if (wR[c]) r += wR[c] * x; }
-          ring[i & (RS - 1)] = ch === 'd' ? 0.7071 * (l + r) : ch === 'm' ? (l + r) / 2 : ch === 's' ? (l - r) / 2 : ch === 'r' ? r : l;
-        }
-        ST.pos = end;
-        for (const R of res) {
-          if (R.next < 0 || R.next < end - RS / 2 + R.z) R.next = end;
-          let guard = 0;
-          while (R.next <= end && guard++ < 400) {
-            const { re, im, win, z, M } = R, s0 = R.next - z;
-            for (let i = 0; i < z; i++) re[i] = ring[(s0 + i) & (RS - 1)] * win[i];
-            re.fill(0, z); im.fill(0);
-            R.fft(re, im);
-            for (let k = 0; k < R.nb; k++) { const v = (re[k] * re[k] + im[k] * im[k]) * R.sc2; if (v > R.pmax[k]) R.pmax[k] = v; }
-            R.fresh = true; R.next += R.hop;
-          }
-        }
-      };
-      // close a display column: peak of every frame since the last column (no transient is lost between columns)
-      const stColumn = () => {
-        for (const R of ST.res) if (R.fresh) {
-          R.fresh = false; const { pmax, pl, cum } = R;
-          for (let k = 0; k < R.nb; k++) { pl[k] = pmax[k]; cum[k + 1] = cum[k] + pmax[k]; pmax[k] = 0; }
-        }
-      };
-      const avgR = (R, lo, hi) => {
-        const nb = R.nb, b0 = Math.max(0, Math.min(nb - 1e-9, lo / R.df + 0.5)), b1 = Math.max(0, Math.min(nb - 1e-9, hi / R.df + 0.5));
-        if (b1 - b0 < 1e-9) return R.pl[Math.min(nb - 1, Math.floor(b0))];
-        const j0 = Math.floor(b0), j1 = Math.floor(b1);
-        return ((R.cum[j1] + (b1 - j1) * R.pl[j1]) - (R.cum[j0] + (b0 - j0) * R.pl[j0])) / (b1 - b0);
-      };
-      let RI = null;
       const vert = () => V('sgdir') === 'v';
       const geo = (W, H) => {
         const bar = C1('sgbar') ? 26 : 0, tg = C1('sgtgrid') ? 14 : 0;
@@ -601,7 +517,7 @@
       // colour lookup with floor, ceiling and contrast baked in: index = dB * 4 + 640
       const buildLUT = () => {
         const k = [V('sgcmap'), V('sgfloor'), V('sgceil'), V('sggam')].join('|'); if (k === lutKey) return false; lutKey = k;
-        const map = SGMAPS[V('sgcmap')] || CMAP, lo = +V('sgfloor'), hi = Math.max(+V('sgceil'), lo + 6), gm = +V('sggam');
+        const map = SGMAPS[V('sgcmap')] || CMAP, lo = +V('sgfloor'), hi = +V('sgceil'), gm = +V('sggam');
         LUT = new Uint32Array(1024);
         for (let i = 0; i < 1024; i++) {
           let v = ((i - 640) / 4 - lo) / (hi - lo); v = v < 0 ? 0 : v > 1 ? 1 : Math.pow(v, gm); const c = (v * 255) | 0;
@@ -626,16 +542,14 @@
         img.getContext('2d').putImageData(id, 0, 0);
       };
       const setup = () => {
-        stBuild();
-        const { T, Fn } = dims(), S = scaleOf(), k = [T, Fn, stKey, V('sgscale'), V('sgfmin'), V('sgfmax'), V('sgres'), V('sgdir'), V('sgtilt')].join('|');
+        const { T, Fn } = dims(), S = scaleOf(), k = [T, Fn, N, fs, V('sgscale'), V('sgfmin'), V('sgfmax'), V('sgres'), V('sgdir'), V('sgtilt')].join('|');
         if (k === key) return; key = k;
-        F = new Float64Array(Fn); BL = new Float64Array(Fn); BH = new Float64Array(Fn); TL = new Float64Array(Fn); RI = new Uint8Array(Fn);
-        const r = Math.pow(2, +V('sgres') / 2), tilt = +V('sgtilt'), multi = ST.res.length > 1;
+        F = new Float64Array(Fn); BL = new Float64Array(Fn); BH = new Float64Array(Fn); TL = new Float64Array(Fn);
+        const r = Math.pow(2, +V('sgres') / 2), tilt = +V('sgtilt');
         for (let i = 0; i < Fn; i++) {
-          const f = S.at((i + 0.5) / Fn), ri = multi ? (f < 400 ? 0 : f < 3000 ? 1 : 2) : 0, dfr = ST.res[ri].df;
-          let lo = Math.min(S.at(i / Fn), f / r), hi = Math.max(S.at((i + 1) / Fn), f * r);
-          if (hi - lo < dfr) { lo = Math.max(0, f - dfr / 2); hi = f + dfr / 2; }
-          F[i] = f; BL[i] = lo; BH[i] = hi; TL[i] = tilt * Math.log2(f / 1000); RI[i] = ri;
+          const f = S.at((i + 0.5) / Fn); let lo = Math.min(S.at(i / Fn), f / r), hi = Math.max(S.at((i + 1) / Fn), f * r);
+          if (hi - lo < 2 * df) { lo = Math.max(0, f - df); hi = f + df; }
+          F[i] = f; BL[i] = lo; BH[i] = hi; TL[i] = tilt * Math.log2(f / 1000);
         }
         vals = new Float32Array(T * Fn).fill(-300); head = -1; filled = 0;
         img = document.createElement('canvas'); img.width = vert() ? Fn : T; img.height = vert() ? T : Fn;
@@ -646,22 +560,20 @@
       const t0 = P.title; P.title = () => { t0(); chVis(); };
       P.onCfg = k => {
         if (k === 'sgfrz') return;
-        if (['sgtype', 'sgfft', 'sgpad', 'sgov'].includes(k)) gate();
         if (buildLUT()) repaint();
         if (k === 'sgbar' || k === 'sgtgrid' || k === 'sgdir') P.reset();
         P.ov = true; setTimeout(placeAll, 0);
       };
-      const ampTxt = () => { q('sgflv').textContent = fr(+V('sgfloor'), 0) + ' dB'; q('sgclv').textContent = fr(+V('sgceil'), 0) + ' dB'; };
-      for (const c of ['sggam', 'sgfloor', 'sgceil']) q(c).addEventListener('input', () => { item.cfg[c] = V(c); ampTxt(); if (buildLUT()) repaint(); P.ov = true; dirty = true; });
-      ampTxt();
+      q('sggam').addEventListener('input', () => { item.cfg.sggam = V('sggam'); if (buildLUT()) repaint(); P.ov = true; dirty = true; });
       P.analyze = (end, dt) => {
-        if (!dyn._w || C1('sgfrz')) { if (ST) ST.pos = -1; return; }
+        if (!dyn._w || C1('sgfrz')) return;
         buildLUT(); setup();
-        stRun(end);
         const { T, Fn } = dims();
         acc += dt * T / +V('sgspan'); let step = Math.floor(acc); if (step < 1) return; acc -= step; step = Math.min(step, T);
-        stColumn();
-        const col = new Float32Array(Fn), res = ST.res; for (let k = 0; k < Fn; k++) col[k] = dbOf(avgR(res[RI[k]], BL[k], BH[k]));
+        // pair downmix: 0.707·(A + B), the −3 dB sum (ITU-R BS.775 coefficient) = 2 × Mid power; a single channel is shown as is
+        const src = P.src(), mono = src !== 'dmx' && !src.includes('|'), a = computeAna(getAna(src), end), ch = mono ? 'l' : V('sgch');
+        const C = { d: a.cM, m: a.cM, s: a.cS, l: a.cL, r: a.cR }[ch], p = { d: a.pM, m: a.pM, s: a.pS, l: a.pL, r: a.pR }[ch], gain = ch === 'd' ? 2 : 1;
+        const col = new Float32Array(Fn); for (let k = 0; k < Fn; k++) col[k] = dbOf(gain * avgC(C, p, BL[k], BH[k]));
         const g = img.getContext('2d'), v = vert(), W = img.width, H = img.height;
         const id = v ? g.createImageData(W, step) : g.createImageData(step, H), px = new Uint32Array(id.data.buffer);
         for (let k = 0; k < Fn; k++) { const c = LUT[lutIdx(col[k] + TL[k])]; for (let s = 0; s < step; s++) { if (v) px[s * W + k] = c; else px[(Fn - 1 - k) * step + s] = c; } }
@@ -694,7 +606,7 @@
           }
           if (C1('sgbar')) {
             const bx = W - 22, bh = v ? ph : ph, gr = o.createLinearGradient(0, y0 + bh, 0, y0);
-            for (let i = 0; i <= 16; i++) { const db = +V('sgfloor') + (Math.max(+V('sgceil'), +V('sgfloor') + 6) - +V('sgfloor')) * i / 16, c = LUT[lutIdx(db)]; gr.addColorStop(i / 16, `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`); }
+            for (let i = 0; i <= 16; i++) { const db = +V('sgfloor') + (+V('sgceil') - +V('sgfloor')) * i / 16, c = LUT[lutIdx(db)]; gr.addColorStop(i / 16, `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`); }
             o.fillStyle = gr; o.fillRect(bx, y0, 8, bh);
             o.save(); o.font = FONT; o.translate(bx + 15, y0); o.textAlign = 'right'; o.textBaseline = 'middle'; o.restore();
             label(o, V('sgceil'), bx + 4, y0 - 1 < 8 ? y0 + 6 : y0, 'center'); label(o, V('sgfloor'), bx + 4, y0 + bh - 6, 'center');
