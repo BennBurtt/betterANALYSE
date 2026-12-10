@@ -79,10 +79,12 @@ input[type=range]{accent-color:var(--l);width:120px}
     <label class="sel">Integration <select id="sfct"><option value="0.1">100 ms</option><option value="0.3" selected>300 ms</option><option value="1">1 s</option><option value="3">3 s</option></select></label>
   </fieldset>
   <fieldset><legend>Field</legend>
-    <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="g">Green</option><option value="r">Red</option></select></label>
+    <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="gr">Grey</option><option value="p">Pink</option><option value="y">Yellow</option><option value="v">Violet</option><option value="g">Green</option></select></label>
+    <label class="chk"><input type="checkbox" id="sfag" checked>Auto gain (loudest channel)</label>
     <label class="chk"><input type="checkbox" id="sf2d">2D view</label>
     <label class="sel">View <select id="sfview" title="3D: drag to turn, double-click to reset"><option value="3d" selected>3D</option><option value="layers">Layers (heights)</option></select></label>
     <label class="sel">Frequencies <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
+    <label class="sel">Particle size <input type="range" id="sfpsz" min="0.5" max="3" step="0.1" value="1.3"></label>
     <label class="sel">Response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
     <label class="chk"><input type="checkbox" id="sflfe" checked>LFE meter</label>

@@ -111,7 +111,7 @@
   let fs = 48000, N = 8192, loud, corr, nb = N / 2 + 1, df = fs / N;
   let chR = [new Float32Array(RING), new Float32Array(RING)], wpos = 0, total = 0, anaPos = 0;
   const bufL = new Float32Array(16384), bufR = new Float32Array(16384), vL = new Float32Array(4096), vR = new Float32Array(4096);
-  let pairCorr = [];
+  let pairCorr = [], chOff = 0;
   const buildPairs = () => { pairCorr = PAIRS.map(([l, r]) => ({ l, r, a: chIdx(l), b: chIdx(r), lr: 0, ll: 0, rr: 0 })).filter(p => p.a >= 0 && p.b >= 0); };
   // correlation of the pair a channel belongs to; null when it has no pair or no signal
   const pairOf = name => { const p = pairCorr.find(q => q.l === name || q.r === name); if (!p || p.ll + p.rr < 1e-7 * fs * (corr.tau || 0.3)) return null; return p.lr / Math.sqrt(p.ll * p.rr + 1e-30); };
@@ -661,11 +661,25 @@
     x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return c;
   });
   const sprite = b => SPR[Math.round(pHue(b) / 285 * 35)];
+  // particle colour = Panorama "Power / dynamics": level (I) and how much the band rises above its recent average (dyn)
+  const SPC = new Map();
+  const spriteRGB = rgb => {
+    const k = rgb.map(v => Math.round(v / 12)).join(','); let c = SPC.get(k); if (c) return c;
+    c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16), [r, g2, b] = rgb.map(Math.round);
+    gr.addColorStop(0, `rgba(${Math.min(255, r + 70)},${Math.min(255, g2 + 70)},${Math.min(255, b + 70)},1)`); gr.addColorStop(0.35, `rgba(${r},${g2},${b},.75)`); gr.addColorStop(1, `rgba(${r},${g2},${b},0)`);
+    x.fillStyle = gr; x.fillRect(0, 0, 32, 32); if (SPC.size < 3000) SPC.set(k, c); return c;
+  };
+  let pSM = [], pOff = 0, pOffT = 0;
+  const pLv = db => Math.max(0, Math.min(1, (db + ($('sfag').checked ? pOff : 0) + 54) / 54));
+  const pS = (c, b) => { const D = pDb[c], M = pSM[c]; return spriteRGB(particleColour('pd', 0, 0.82 * pLv(D[b]), Math.max(-1, Math.min(1, (D[b] - M[b]) / 10)))); };
+  const PSMF = new Map();
+  const pSF = (key, db) => { let m = PSMF.get(key); if (m == null) m = db; m += (db - m) * 0.03; PSMF.set(key, m); return spriteRGB(particleColour('pd', 0, 0.82 * pLv(db), Math.max(-1, Math.min(1, (db - m) / 10)))); };
+  const pSize = () => +$('sfpsz').value;
   // per-channel band levels, 30 times a second (16 small FFTs: light)
   function pAnalyse(now) {
     if (now - pT < 33) return; pT = now;
     if (!pFFT) { pFFT = ENG.makeFFT(PN); pRe = new Float64Array(PN); pIm = new Float64Array(PN); pWin = new Float64Array(PN); let ws = 0; for (let i = 0; i < PN; i++) { pWin[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (PN - 1)); ws += pWin[i]; } pWin.sc = (2 / ws) ** 2; }
-    if (pDb.length !== nIn) pDb = Array.from({ length: nIn }, () => new Float64Array(PB).fill(-120));
+    if (pDb.length !== nIn) { pDb = Array.from({ length: nIn }, () => new Float64Array(PB).fill(-120)); pSM = Array.from({ length: nIn }, () => new Float64Array(PB).fill(-120)); }
     const df = fs / PN;
     for (let c = 0; c < nIn; c++) {
       const R = chR[c]; let p = (wpos - PN) & (RING - 1);
@@ -676,25 +690,30 @@
         for (let k = k0; k < k1 && k < PN / 2; k++) e += pRe[k] * pRe[k] + pIm[k] * pIm[k];
         const db = 10 * Math.log10(e * pWin.sc + 1e-14), o = pDb[c][b];
         pDb[c][b] = db > o ? db : o + (db - o) * 0.35; // quick attack, soft release
+        pSM[c][b] += (pDb[c][b] - pSM[c][b]) * 0.06;
       }
     }
+    // auto gain: the loudest band of the loudest channel sits at full brightness (instant up, 6 dB/s down)
+    let mx = -120; for (let c = 0; c < nIn; c++) { if (chIdx('LFE') === c) continue; for (let b = 0; b < PB; b++) if (pDb[c][b] > mx) mx = pDb[c][b]; }
+    const tgt = Math.max(0, Math.min(60, -mx - 3)), dtp = Math.min(0.2, (now - (pOffT || now)) / 1000); pOffT = now;
+    pOff = tgt < pOff ? tgt : pOff + Math.min(tgt - pOff, 6 * dtp);
   }
   let pAcc = null;
   // draws the particles under the bubble; mode: rays | clouds | field
   function pDraw(g, W, H, cxp, cyp, Rin, sps, mode, now) {
     pAnalyse(now);
     if (!pAcc || pAcc.width !== W || pAcc.height !== H) { pAcc = document.createElement('canvas'); pAcc.width = W; pAcc.height = H; }
-    const a = pAcc.getContext('2d'), RANGE = 54, lvB = db => Math.max(0, Math.min(1, (db + RANGE) / RANGE)), rnd = Math.random;
+    const a = pAcc.getContext('2d'), lvB = pLv, rnd = Math.random, PSZ = pSize();
     a.globalCompositeOperation = 'destination-out'; a.fillStyle = 'rgba(0,0,0,.28)'; a.fillRect(0, 0, W, H);
     a.globalCompositeOperation = 'lighter';
-    const dot = (x, y, b, s, al) => { a.globalAlpha = Math.min(1, al); a.drawImage(sprite(b), x - s, y - s, 2 * s, 2 * s); };
+    const dot = (x, y, spr, s, al) => { s *= PSZ; a.globalAlpha = Math.min(1, 0.5 * al); a.drawImage(spr, x - s, y - s, 2 * s, 2 * s); };
     const ear = sps.filter(s => !s.top);
     if (mode === 'rays') {
       // one ray per speaker: centre = low, edge = high; each dot is a band, brightness = its level
       for (const sp of ear) { const D = pDb[sp.i]; if (!D) continue;
         for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue;
           const r = Rin * (0.14 + 0.84 * b / (PB - 1)), an = sp.az + (rnd() - 0.5) * 0.14 * (1.4 - b / PB);
-          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, b, 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
+          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, pS(sp.i, b), 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
     } else if (mode === 'clouds') {
       // a small cloud just inside each speaker: its colours are the frequencies that channel sends
       for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
@@ -702,7 +721,7 @@
         const lvc = lvB(10 * Math.log10(tot + 1e-14)), n = Math.round(22 * lvc); if (!n) continue;
         for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++;
           const lv = lvB(D[b]), r = sp.top ? Rin * (0.6 + 0.14 * rnd()) : Rin * (0.74 + 0.22 * rnd()), an = sp.az + (rnd() - 0.5) * (sp.top ? 0.35 : 0.5);
-          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, b, 2.5 + 5 * lv, 0.2 + 0.7 * lv); } }
+          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, pS(sp.i, b), 2.5 + 5 * lv, 0.2 + 0.7 * lv); } }
     } else {
       // where each frequency sits in the room: energy vector of every band over all speakers
       for (let b = 0; b < PB; b++) { let vx = 0, vy = 0, tot = 0;
@@ -710,7 +729,7 @@
         const lv = lvB(10 * Math.log10(tot + 1e-14)); if (lv < 0.04) continue;
         const mag = Math.min(1, Math.hypot(vx, vy) / (tot + 1e-30)), dir = Math.atan2(vx, vy), spread = (1 - mag) * 0.9;
         for (let k = 0; k < 3; k++) { const an = dir + (rnd() - 0.5) * spread, r = Rin * Math.max(0.04, Math.min(0.97, 0.06 + 0.9 * mag + (rnd() - 0.5) * 0.08));
-          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, b, 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
+          dot(cxp + Math.sin(an) * r, cyp - Math.cos(an) * r, pSF('f' + b, 10 * Math.log10(tot + 1e-14)), 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
     }
     a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
     g.drawImage(pAcc, 0, 0, W, H);
@@ -741,8 +760,6 @@
     g.lineWidth = 1;
     for (const top of layersOn) for (const r of [0.33, 0.66, 1]) { g.strokeStyle = r === 1 ? 'rgba(120,140,160,.28)' : 'rgba(120,140,160,.14)'; path(ring(top, r), true); g.stroke(); }
     if (P3) {
-      g.strokeStyle = 'rgba(120,140,160,.12)';
-      for (let k = 0; k < 8; k++) { const az = k * Math.PI / 4; path(Array.from({ length: 19 }, (_, i) => { const el = i / 18 * Math.PI / 2; return P3(Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)); })); g.stroke(); }
       for (const sp of sps.filter(s => s.top)) { const a = proj(sp.az, true, 1), b = proj(sp.az, false, Math.cos(EL_TOP)); g.setLineDash([3, 4]); g.strokeStyle = 'rgba(180,140,255,.25)'; path([a, b]); g.stroke(); g.setLineDash([]); }
     }
     // particles (same three styles), placed in each layer
@@ -792,22 +809,22 @@
   function pDraw3(g, W, H, sps, mode, proj, now) {
     pAnalyse(now);
     if (!pAcc3 || pAcc3.width !== W || pAcc3.height !== H) { pAcc3 = document.createElement('canvas'); pAcc3.width = W; pAcc3.height = H; }
-    const a = pAcc3.getContext('2d'), RANGE = 54, lvB = db => Math.max(0, Math.min(1, (db + RANGE) / RANGE)), rnd = Math.random;
+    const a = pAcc3.getContext('2d'), lvB = pLv, rnd = Math.random, PSZ = pSize();
     a.globalCompositeOperation = 'destination-out'; a.fillStyle = 'rgba(0,0,0,.28)'; a.fillRect(0, 0, W, H); a.globalCompositeOperation = 'lighter';
-    const dot = (p, b, s, al) => { const z = s * p[2] * 1.1; a.globalAlpha = Math.min(1, al); a.drawImage(sprite(b), p[0] - z, p[1] - z, 2 * z, 2 * z); };
+    const dot = (p, spr, s, al) => { const z = s * p[2] * 1.1 * PSZ; a.globalAlpha = Math.min(1, 0.5 * al); a.drawImage(spr, p[0] - z, p[1] - z, 2 * z, 2 * z); };
     if (mode === 'rays') {
       for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
-        for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue; dot(proj(sp.az + (rnd() - 0.5) * 0.12, sp.top, 0.12 + 0.8 * b / (PB - 1)), b, 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
+        for (let b = 0; b < PB; b++) { const lv = lvB(D[b]); if (lv < 0.04) continue; dot(proj(sp.az + (rnd() - 0.5) * 0.12, sp.top, 0.12 + 0.8 * b / (PB - 1)), pS(sp.i, b), 3 + 5 * lv, 0.25 + 0.75 * lv * lv); } }
     } else if (mode === 'clouds') {
       for (const sp of sps) { const D = pDb[sp.i]; if (!D) continue;
         let tot = 0; const w = new Float64Array(PB); for (let b = 0; b < PB; b++) { w[b] = Math.pow(10, D[b] / 10); tot += w[b]; }
         const n = Math.round(22 * lvB(10 * Math.log10(tot + 1e-14)));
-        for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++; dot(proj(sp.az + (rnd() - 0.5) * 0.45, sp.top, 0.72 + 0.2 * rnd()), b, 2.5 + 5 * lvB(D[b]), 0.2 + 0.7 * lvB(D[b])); } }
+        for (let k = 0; k < n; k++) { let u = rnd() * tot, b = 0; while (b < PB - 1 && (u -= w[b]) > 0) b++; dot(proj(sp.az + (rnd() - 0.5) * 0.45, sp.top, 0.72 + 0.2 * rnd()), pS(sp.i, b), 2.5 + 5 * lvB(D[b]), 0.2 + 0.7 * lvB(D[b])); } }
     } else {
       for (const top of [false, true]) { const L = sps.filter(s => s.top === top); if (!L.length) continue;
         for (let b = 0; b < PB; b++) { let vx = 0, vy = 0, tot = 0; for (const sp of L) { const D = pDb[sp.i]; if (!D) continue; const e = Math.pow(10, D[b] / 10); tot += e; vx += e * Math.sin(sp.az); vy += e * Math.cos(sp.az); }
           const lv = lvB(10 * Math.log10(tot + 1e-14)); if (lv < 0.04) continue; const mag = Math.min(1, Math.hypot(vx, vy) / (tot + 1e-30)), dir = Math.atan2(vx, vy);
-          for (let k = 0; k < 3; k++) dot(proj(dir + (rnd() - 0.5) * (1 - mag) * 0.9, top, Math.max(0.04, Math.min(0.95, 0.06 + 0.86 * mag + (rnd() - 0.5) * 0.08))), b, 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
+          for (let k = 0; k < 3; k++) dot(proj(dir + (rnd() - 0.5) * (1 - mag) * 0.9, top, Math.max(0.04, Math.min(0.95, 0.06 + 0.86 * mag + (rnd() - 0.5) * 0.08))), pSF((top ? 't' : 'e') + b, 10 * Math.log10(tot + 1e-14)), 3 + 6 * lv, 0.2 + 0.8 * lv * lv); } }
     }
     a.globalAlpha = 1; a.globalCompositeOperation = 'source-over'; g.drawImage(pAcc3, 0, 0, W, H);
   }
@@ -849,13 +866,15 @@
     if (!fresh && !resized) return;
     if (field) {
       g.clearRect(0, 0, W, H);
-      const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az), lvOf = db => Math.max(0, Math.min(1, (db + MR) / MR));
+      const sps = sfSpeakers(), ear = sps.filter(s => !s.top).sort((a, b) => a.az - b.az), lvOf = db => { const ag = $('sfag').checked, R = ag ? 40 : MR; return Math.max(0, Math.min(1, (db + (ag ? chOff : 0) + R) / R)); };
       const mcol = db => db > -3 ? COL.anti : db > -12 ? COL.warn : COL.ok;
       // channel meters: peak reading, instant attack, 20 dB/s fall, so short sounds show and nothing flickers on/off
       const dtm = Math.min(0.25, (now - (meterT || now)) / 1000); meterT = now;
       for (let c = 0; c < chDisp.length; c++) { const db = 20 * Math.log10(chPeak[c] + 1e-9); chDisp[c] = Math.max(db, chDisp[c] - 20 * dtm); chPeak[c] = 0; }
+      // auto gain: the loudest channel (LFE aside) reaches full brightness; instant up, 6 dB/s down
+      { let mx = -120; sps.forEach(sp => { if (chDisp[sp.i] > mx) mx = chDisp[sp.i]; }); const tgt = Math.max(0, Math.min(60, -mx)); chOff = tgt < chOff ? tgt : chOff + Math.min(tgt - chOff, 6 * dtm); }
       // each "banana" glows with the level of its channel (brightness only); orange / red only when its pair is out of phase
-      const BASE = { b: [70, 160, 255], g: [70, 230, 140], r: [255, 84, 96] }[$('sfcol').value] || [70, 160, 255];
+      const BASE = { b: [70, 160, 255], gr: [170, 182, 198], p: [255, 112, 196], y: [250, 212, 70], v: [160, 112, 255], g: [70, 230, 140] }[$('sfcol').value] || [70, 160, 255];
       // colour blends smoothly (no flicker on wide, uncorrelated material): base until 0, orange at −0.3, red from −0.7
       const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, t))));
       const tint = name => { const c = pairOf(name); if (c == null || c >= 0) return BASE; return c > -0.3 ? mix(BASE, [255, 154, 46], -c / 0.3) : mix([255, 154, 46], [255, 52, 40], (-c - 0.3) / 0.4); };
@@ -1193,7 +1212,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfpart', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfag', 'sfpart', 'sfpsz', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1221,7 +1240,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfpart', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfag', 'sfpart', 'sfpsz', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
