@@ -1110,7 +1110,7 @@
     layName = want === 'auto' ? (AUTO[devCh] || (devCh >= 16 ? '9.1.6' : devCh >= 12 ? '7.1.4' : devCh >= 8 ? '7.1' : devCh >= 6 ? '5.1' : '2.0')) : want;
     chNames = ordered(LAYOUTS[layName], ord);
     nIn = Math.max(chNames.length, 1);
-    { const tops = chNames.some(n => TOP.has(n)); $('sftop').closest('label').hidden = !tops; $('sfview').querySelector('[value="layers"]').hidden = !tops; }
+    { const tops = chNames.some(n => TOP.has(n)); $('sftop').closest('label').hidden = !tops; viewVis(); }
     buildPairs();
     matLoad();
     initEngines();
@@ -1279,7 +1279,8 @@ registerProcessor('cap',Cap);`;
     N = +$('fftn').value; NBF.min = +$('fmin').value; NBF.max = +$('fmax').value; duo();
     const f = store.get('betteranalyse-format', null); if (f) { $('fmt').value = f[0]; $('ord').value = f[1]; }
   }
-  const viewVis = () => { $('sfview').closest('label').hidden = $('sf2d').checked; };
+  // the 3D / Layers choice only exists for formats with heights, and only when 2D view is off
+  function viewVis() { $('sfview').closest('label').hidden = $('sf2d').checked || !chNames.some(n => TOP.has(n)); }
   $('sf2d').addEventListener('change', viewVis);
   sfTau = +$('sfresp').value; agcVis(); viewVis();
   const saveSettings = () => { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } store.set('betteranalyse-settings', st); };
