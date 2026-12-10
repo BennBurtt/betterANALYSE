@@ -25,12 +25,12 @@ Tester sans compiler : `npm start`
 
 1. Installe BlackHole 2ch (Existential Audio).
 2. Dans Configuration audio et MIDI, crée un périphérique à sorties multiples (tes écoutes + BlackHole) et choisis-le comme sortie de la DAW.
-3. Dans betterANALYSE : Entrée live, puis BlackHole 2ch dans la liste.
+3. betterANALYSE écoute l'entrée dès l'ouverture : choisis BlackHole 2ch dans la liste en haut (le choix est retenu).
 
 ## Organisation
 
 - `app/index.html` : l'appli complète (une seule page, s'ouvre aussi dans Chrome).
-- `src/` : les sources de cette page. `engine.js` (FFT, loudness, true peak), `ui.js` (affichage), `page.html` (mise en page). Après une modification : `npm run page` reconstruit `app/index.html`, `npm test` vérifie les mesures sur les signaux de référence EBU Tech 3341 et 3342.
+- `src/` : les sources de cette page. `engine.js` (FFT, loudness, true peak), `ui.js` (affichage), `page.html` (mise en page). Après une modification : `npm run page` reconstruit `app/index.html`.
 - `main.js` : la fenêtre de l'appli (Electron).
 
 Limite connue : le loudness intégré porte sur tout le programme. Netflix, Disney+ et Prime Video mesurent le dialogue seul (porte Dialogue Intelligence) ; pour une livraison, confirmer avec Insight 2 (cible Netflix) ou NUGEN VisLM.

@@ -181,37 +181,7 @@ var ENG = (function () {
     return b;
   }
 
-  /* ---------- Signal de test : sources placées à des positions connues ---------- */
-  function testSignal(fs, seconds) {
-    var n = Math.round(fs * seconds), L = new Float32Array(n), R = new Float32Array(n), seed = 12345;
-    var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; };
-    var pinkGen = function () { // bruit rose, filtre de Paul Kellet
-      var b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      return function () {
-        var w = rnd();
-        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
-        b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
-        var o = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; return o;
-      };
-    };
-    var pc = pinkGen(), pl = pinkGen(), pr = pinkGen();
-    var g = function (db) { return Math.pow(10, db / 20); };
-    var pan = function (p) { var t = (p + 1) * Math.PI / 4; return [Math.cos(t), Math.sin(t)]; };
-    var p25 = pan(0.4), TAU = 2 * Math.PI, gc = g(-26), gw = g(-31);
-    for (var i = 0; i < n; i++) {
-      var t = i / fs, nc = pc() * gc; // bruit rose centré + ambiance décorrélée (bruits L et R indépendants)
-      var c80 = g(-18) * Math.sin(TAU * 80 * t);
-      var l660 = g(-22) * Math.sin(TAU * 660 * t);
-      var s25 = g(-24) * Math.sin(TAU * 2500 * t);
-      var sw = pan(Math.sin(TAU * 0.15 * t)), s12 = g(-24) * Math.sin(TAU * 1200 * t);
-      var ph = g(-30) * Math.sin(TAU * 6000 * t);
-      L[i] = nc + pl() * gw + c80 + l660 + s25 * p25[0] + s12 * sw[0] + ph;
-      R[i] = nc + pr() * gw + c80 + s25 * p25[1] + s12 * sw[1] - ph;
-    }
-    return { L: L, R: R };
-  }
-
   return { makeFFT: makeFFT, StereoSpectrum: StereoSpectrum, panOf: panOf, kWeighting: kWeighting, Biquad: Biquad,
-    TruePeak: TruePeak, Loudness: Loudness, lufs: lufs, Correlation: Correlation, thirdOctaves: thirdOctaves, testSignal: testSignal };
+    TruePeak: TruePeak, Loudness: Loudness, lufs: lufs, Correlation: Correlation, thirdOctaves: thirdOctaves };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;

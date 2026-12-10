@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Analyseur panoramique</title>
-<meta name="claude:search" content="Analyseur audio stéréo en temps réel dans le navigateur : position panoramique gauche-droite par fréquence, spectre L/R et M/S, spectrogramme, vectorscope, corrélation globale et par tiers d'octave, loudness EBU R128 avec true peak. On ouvre un fichier audio, un signal de test ou une entrée live. Écran sombre façon pont de mesure de studio, dans l'esprit des nebula scopes et stereo spectrograms.">
+<title>betterANALYSE</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
@@ -52,38 +51,27 @@ input[type=range]{accent-color:var(--l);width:120px}
 @media(max-width:600px){h1{font-size:22px}select{font-size:16px}}
 </style>
 <header class="bar">
-  <h1>Analyseur panoramique</h1>
+  <h1>betterANALYSE</h1>
   <div class="grp">
-    <label class="btn pri" for="file">Ouvrir un fichier</label>
-    <input type="file" id="file" class="vh" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.ogg">
-    <button id="test" class="btn" type="button">Signal de test</button>
-    <button id="live" class="btn" type="button">Entrée live</button>
-    <select id="dev" hidden aria-label="Entrée audio"></select>
-  </div>
-  <div class="grp">
-    <button id="play" class="btn ic" type="button" aria-label="Lecture" disabled></button>
-    <span id="time" class="num">0:00 / 0:00</span>
-    <input type="range" id="seek" min="0" max="1000" value="0" disabled aria-label="Position de lecture">
-    <label class="chk"><input type="checkbox" id="loop" checked>Boucle</label>
-    <label class="chk"><input type="checkbox" id="mon" checked>Écoute</label>
-    <select id="pair" hidden aria-label="Paire de canaux analysée"></select>
+    <button id="live" class="btn pri" type="button">Start input</button>
+    <select id="dev" hidden aria-label="Audio input"></select>
   </div>
   <div class="grp">
     <label class="sel">FFT <select id="fftn"><option>4096</option><option selected>8192</option><option>16384</option></select></label>
-    <label class="sel">Images/s <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
-    <button id="reset" class="btn" type="button">Remise à zéro</button>
-    <button id="layBtn" class="btn" type="button" aria-pressed="false">Disposition</button>
+    <label class="sel">Frame rate <select id="fpsT"><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="0">Max</option></select></label>
+    <button id="reset" class="btn" type="button">Reset</button>
+    <button id="layBtn" class="btn" type="button" aria-pressed="false">Layout</button>
   </div>
 </header>
 <div id="layBar" class="laybar" hidden>
-  <span class="lt">Panneaux affichés</span>
+  <span class="lt">Panels</span>
   <div id="layChips" class="chips"></div>
-  <span class="lh2">Glisse un panneau par sa barre, agrandis-le par le coin en bas à droite.</span>
-  <button id="layReset" class="btn" type="button">Disposition d'origine</button>
-  <button id="layDone" class="btn pri" type="button">Terminé</button>
+  <span class="lh2">Drag a panel by its bar, resize it from the bottom-right corner.</span>
+  <button id="layReset" class="btn" type="button">Default layout</button>
+  <button id="layDone" class="btn pri" type="button">Done</button>
 </div>
 <div class="info">
-  <p id="status">Aperçu figé : 6 s du signal de test intégré (exemple). Ouvre un fichier, lance le signal de test ou l'entrée live pour passer en temps réel.</p>
+  <p id="status">Waiting for audio input.</p>
   <p id="res" class="num"></p>
 </div>
 
@@ -134,42 +122,46 @@ main:not(.lay) .ehead{cursor:default}
 @media(min-width:620px){main:not(.lay){grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <main>
-  <section class="pan neb" data-id="neb" data-name="Panorama par fréquence">
+  <section class="pan neb" data-id="neb" data-name="Panorama">
     <div class="ph">
-      <h2>Panorama par fréquence <span id="fps" class="fps num"></span></h2>
+      <h2>Panorama</h2>
       <div class="ctl">
-        <label class="sel">Persistance <input type="range" id="pers" min="0" max="100" value="62"><span id="persv" class="num"></span></label>
-        <label class="sel">Plancher <select id="floor"><option value="-72">−72 dB</option><option value="-84">−84 dB</option><option value="-96" selected>−96 dB</option><option value="-108">−108 dB</option></select></label>
-        <label class="sel">Couleur <select id="ncol"><option value="f" selected>Fréquence</option><option value="p">Densité et phase</option></select></label>
-        <label class="chk"><input type="checkbox" id="parts" checked>Points</label>
-        <label class="chk"><input type="checkbox" id="cent">Position moyenne</label>
+        <label class="sel">Colour <select id="ncol"><option value="f" selected>Frequency</option><option value="h">Heat</option><option value="p">Phase</option><option value="m">Mono</option></select></label>
+        <label class="sel">Show <select id="nshow"><option value="both" selected>Cloud + points</option><option value="cloud">Cloud</option><option value="points">Points</option></select></label>
+        <label class="sel">Range <select id="nrange"><option value="20-20000" selected>20 Hz–20 kHz</option><option value="20-2000">20 Hz–2 kHz</option><option value="20-500">20–500 Hz</option><option value="20-200">20–200 Hz</option><option value="200-20000">200 Hz–20 kHz</option></select></label>
+        <label class="sel">Pan scale <select id="nscale"><option value="lin" selected>Linear</option><option value="zoom">Centre zoom</option></select></label>
+        <label class="sel">Persistence <input type="range" id="pers" min="0" max="100" value="62"><span id="persv" class="num"></span></label>
+        <label class="sel">Brightness <input type="range" id="nbright" min="-24" max="24" value="0"></label>
+        <label class="sel">Floor <select id="floor"><option value="-72">−72 dB</option><option value="-84">−84 dB</option><option value="-96" selected>−96 dB</option><option value="-108">−108 dB</option></select></label>
+        <label class="sel">Glow <select id="nglow"><option value="0">Off</option><option value="0.5">Low</option><option value="1" selected>Medium</option><option value="1.6">High</option></select></label>
+        <label class="sel">Point size <select id="npsz"><option value="0.6">Small</option><option value="1" selected>Medium</option><option value="1.6">Large</option></select></label>
+        <label class="chk"><input type="checkbox" id="cent">Centre of gravity</label>
+        <label class="chk"><input type="checkbox" id="ngrid" checked>Grid</label>
       </div>
     </div>
-    <div class="fig"><canvas id="cNeb" role="img" aria-label="Carte de densité : fréquence en vertical, position gauche-droite en horizontal"></canvas><canvas id="cNebO" class="ov" aria-hidden="true"></canvas></div>
-    <p class="leg" id="legF"><span><i class="sw rainbow"></i>Couleur = fréquence, luminosité = énergie</span><span>Points = bins FFT de l'instant</span></p>
-    <p class="leg" id="legP" hidden><span><i class="sw dens"></i>Densité d'énergie</span><span><i class="sw anti"></i>Énergie en opposition de phase</span></p>
+    <div class="fig"><canvas id="cNeb" role="img" aria-label="Frequency by stereo position"></canvas><canvas id="cNebO" class="ov" aria-hidden="true"></canvas></div>
   </section>
 
-  <section class="pan spec" data-id="spec" data-name="Spectre">
+  <section class="pan spec" data-id="spec" data-name="Spectrum">
     <div class="ph">
-      <h2>Spectre <span id="kA">L</span> <span id="kB">R</span></h2>
+      <h2>Spectrum <span id="kA">L</span> <span id="kB">R</span></h2>
       <div class="ctl">
-        <label class="sel">Vue <select id="smode"><option value="lr">L / R</option><option value="ms">M / S</option></select></label>
-        <label class="sel">Lissage <select id="smooth"><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667" selected>1/6 oct</option><option value="0.3333">1/3 oct</option></select></label>
-        <label class="sel">Réponse <select id="resp"><option value="0.08">Rapide</option><option value="0.25" selected>Moyenne</option><option value="0.8">Lente</option></select></label>
-        <label class="sel">Pente <select id="tilt"><option value="0">0 dB/oct</option><option value="3" selected>+3 dB/oct</option><option value="4.5">+4,5 dB/oct</option></select></label>
-        <label class="chk"><input type="checkbox" id="hold" checked>Crêtes</label>
+        <label class="sel">View <select id="smode"><option value="lr">L / R</option><option value="ms">M / S</option></select></label>
+        <label class="sel">Smoothing <select id="smooth"><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667" selected>1/6 oct</option><option value="0.3333">1/3 oct</option></select></label>
+        <label class="sel">Response <select id="resp"><option value="0.08">Fast</option><option value="0.25" selected>Medium</option><option value="0.8">Slow</option></select></label>
+        <label class="sel">Slope <select id="tilt"><option value="0">0 dB/oct</option><option value="3" selected>+3 dB/oct</option><option value="4.5">+4.5 dB/oct</option></select></label>
+        <label class="chk"><input type="checkbox" id="hold" checked>Peak hold</label>
       </div>
     </div>
-    <div class="fig"><canvas id="cSpec" role="img" aria-label="Spectre en fréquence"></canvas><canvas id="cSpecO" class="ov" aria-hidden="true"></canvas></div>
+    <div class="fig"><canvas id="cSpec" role="img" aria-label="Spectrum"></canvas><canvas id="cSpecO" class="ov" aria-hidden="true"></canvas></div>
   </section>
 
-  <section class="pan sg" data-id="sg" data-name="Spectrogramme">
+  <section class="pan sg" data-id="sg" data-name="Spectrogram">
     <div class="ph">
-      <h2>Spectrogramme</h2>
-      <div class="ctl"><label class="sel">Canal <select id="sgch"><option value="m" selected>Mid</option><option value="s">Side</option><option value="l">L</option><option value="r">R</option></select></label></div>
+      <h2>Spectrogram</h2>
+      <div class="ctl"><label class="sel">Channel <select id="sgch"><option value="m" selected>Mid</option><option value="s">Side</option><option value="l">L</option><option value="r">R</option></select></label></div>
     </div>
-    <div class="fig"><canvas id="cSg" role="img" aria-label="Spectrogramme défilant"></canvas><canvas id="cSgO" class="ov" aria-hidden="true"></canvas></div>
+    <div class="fig"><canvas id="cSg" role="img" aria-label="Spectrogram"></canvas><canvas id="cSgO" class="ov" aria-hidden="true"></canvas></div>
   </section>
 
   <style>
@@ -195,59 +187,38 @@ main:not(.lay) .ehead{cursor:default}
   <section class="pan vec" data-id="vec" data-name="Vectorscope">
     <div class="ph">
       <h2>Vectorscope <span id="vg" class="fps num"></span></h2>
-      <div class="ctl"><label class="chk"><input type="checkbox" id="agc" checked>Gain auto</label></div>
+      <div class="ctl"><label class="chk"><input type="checkbox" id="agc" checked>Auto gain</label></div>
     </div>
     <div class="fig"><canvas id="cVec" role="img" aria-label="Vectorscope M/S"></canvas><canvas id="cVecO" class="ov" aria-hidden="true"></canvas></div>
-    <div class="meter"><span class="ml">Corrélation</span><div class="track corr"><i id="cm"></i></div><span id="cv" class="num mv">+1,00</span></div>
-    <div class="meter"><span class="ml">Balance</span><div class="track bal"><i id="bm"></i></div><span id="bv" class="num mv">0,0 dB</span></div>
+    <div class="meter"><span class="ml">Correlation</span><div class="track corr"><i id="cm"></i></div><span id="cv" class="num mv">+1.00</span></div>
+    <div class="meter"><span class="ml">Balance</span><div class="track bal"><i id="bm"></i></div><span id="bv" class="num mv">0.0 dB</span></div>
   </section>
 
-  <section class="pan bc" data-id="bc" data-name="Corrélation par tiers d'octave">
-    <div class="ph"><h2>Corrélation par tiers d'octave</h2></div>
-    <div class="fig"><canvas id="cBc" role="img" aria-label="Corrélation de phase par bande de tiers d'octave"></canvas><canvas id="cBcO" class="ov" aria-hidden="true"></canvas></div>
-    <p class="leg"><span><i class="sw" style="background:var(--ok)"></i>0,3 à +1</span><span><i class="sw" style="background:var(--warn)"></i>0 à 0,3</span><span><i class="sw anti"></i>Opposition</span><span><i class="sw" style="background:var(--grid)"></i>Pas de signal</span></p>
+  <section class="pan bc" data-id="bc" data-name="Correlation per band">
+    <div class="ph"><h2>Correlation per 1/3 octave</h2></div>
+    <div class="fig"><canvas id="cBc" role="img" aria-label="Correlation per band"></canvas><canvas id="cBcO" class="ov" aria-hidden="true"></canvas></div>
+    <p class="leg"><span><i class="sw" style="background:var(--ok)"></i>0.3 to +1</span><span><i class="sw" style="background:var(--warn)"></i>0 to 0.3</span><span><i class="sw anti"></i>Out of phase</span><span><i class="sw" style="background:var(--grid)"></i>No signal</span></p>
   </section>
 
   <section class="pan loud" data-id="loud" data-name="Loudness">
     <div class="ph">
       <h2>Loudness</h2>
-      <div class="ctl"><label class="sel">Cible <select id="target"><optgroup label="Diffusion"><option value="r128" selected>EBU R128 (−23)</option><option value="a85">ATSC A/85 (−24)</option></optgroup><optgroup label="Streaming vidéo"><option value="nfx">Netflix (−27, dialogue)</option><option value="dsn">Disney+ (−27, dialogue)</option><option value="apv">Prime Video (−24)</option></optgroup><optgroup label="Musique"><option value="m16">−16 LUFS</option><option value="m14">−14 LUFS</option></optgroup></select></label></div>
+      <div class="ctl"><label class="sel">Target <select id="target"><optgroup label="Broadcast"><option value="r128" selected>EBU R128 (−23)</option><option value="a85">ATSC A/85 (−24)</option></optgroup><optgroup label="Video streaming"><option value="nfx">Netflix (−27, dialogue)</option><option value="dsn">Disney+ (−27, dialogue)</option><option value="apv">Prime Video (−24)</option></optgroup><optgroup label="Music"><option value="m16">−16 LUFS</option><option value="m14">−14 LUFS</option></optgroup></select></label></div>
     </div>
-    <div class="lbig"><div><span class="lk">Intégré</span><b id="lI" class="num big">−∞</b><span class="lu">LUFS</span></div><p id="lD"></p></div>
+    <div class="lbig"><div><span class="lk">Integrated</span><b id="lI" class="num big">−∞</b><span class="lu">LUFS</span></div><p id="lD"></p></div>
     <p id="lN" class="lnote" hidden></p>
     <div class="lgrid">
-      <div><span class="lk">Momentané</span><b id="lM" class="num">−∞</b><small>LUFS</small></div>
-      <div><span class="lk">Court terme</span><b id="lS" class="num">−∞</b><small>LUFS</small></div>
-      <div><span class="lk">LRA</span><b id="lR" class="num">0,0</b><small>LU</small></div>
+      <div><span class="lk">Momentary</span><b id="lM" class="num">−∞</b><small>LUFS</small></div>
+      <div><span class="lk">Short term</span><b id="lS" class="num">−∞</b><small>LUFS</small></div>
+      <div><span class="lk">LRA</span><b id="lR" class="num">0.0</b><small>LU</small></div>
       <div><span class="lk">True peak</span><b id="lT" class="num">−∞</b><small id="lTu">dBTP</small></div>
-      <div><span class="lk">Crête max</span><b id="lP" class="num">−∞</b><small>dBFS</small></div>
+      <div><span class="lk">Sample peak</span><b id="lP" class="num">−∞</b><small>dBFS</small></div>
     </div>
-    <div class="fig lh"><canvas id="cLh" role="img" aria-label="Historique du loudness sur 60 secondes"></canvas><canvas id="cLhO" class="ov" aria-hidden="true"></canvas></div>
-    <p class="leg">Court terme en cyan, momentané en gris, sur 60 s ; cible en pointillés</p>
+    <div class="fig lh"><canvas id="cLh" role="img" aria-label="Loudness history"></canvas><canvas id="cLhO" class="ov" aria-hidden="true"></canvas></div>
+    <p class="leg">Short term (cyan), momentary (grey), last 60 s</p>
   </section>
 </main>
 
-<style>
-.help{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px 28px;color:var(--dim);font-size:15px}
-.help h2{color:var(--ink);margin-bottom:6px}
-.help ol{margin:0;padding-left:1.2em}
-.help li{margin-bottom:4px}
-.help p{margin:0}
-</style>
-<footer class="help">
-  <div>
-    <h2>Brancher ta DAW en temps réel</h2>
-    <ol>
-      <li>Installe BlackHole 2ch (gratuit, Existential Audio). Dans Configuration audio et MIDI, crée un périphérique à sorties multiples (tes écoutes + BlackHole) et choisis-le comme sortie de ta DAW.</li>
-      <li>Dans l'appli betterANALYSE (ou ce fichier ouvert dans Chrome), autorise l'accès au micro quand macOS le demande.</li>
-      <li>Clique sur Entrée live, autorise l'accès, puis choisis BlackHole 2ch dans la liste qui apparaît.</li>
-    </ol>
-  </div>
-  <div>
-    <h2>Ce que mesure chaque vue</h2>
-    <p>La vue panoramique place chaque bin FFT selon le rapport d'amplitude entre L et R, du plus grave en bas au plus aigu en haut ; l'orange signale l'énergie en opposition de phase. Le loudness suit BS.1770-4 et EBU R128 (portes absolue et relative, LRA selon Tech 3342), le true peak passe par un suréchantillonnage x4. Ces mesures ont été vérifiées sur les signaux de référence EBU Tech 3341 et 3342.</p>
-  </div>
-</footer>
 
 <script>
 /*ENGINE*/
