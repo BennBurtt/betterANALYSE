@@ -234,7 +234,7 @@
     for (const [AL, AR, , bw, k0, k1] of segs) for (let k = k0; k <= k1; k++) { const e = (AL[k] + AR[k]) * Math.pow(10, 0.3 * Math.log2(k * bw / 1000)); if (e > mx) mx = e; }
     if ($('autos').checked) refS = $('autor').checked ? Math.max(mx, refS * Math.exp(-1 / (anaRate() * 0.6))) : mx;
     else refS = Math.pow(10, -1.2); // −12 dB per bin
-    const refDb = 10 * Math.log10(refS), span = +$('ndr').value;
+    const refDb = 10 * Math.log10(refS) - +$('nsens').value, span = +$('ndr').value, gam = +$('ngam').value;
     const trails = [];
     for (const [AL, AR, SM, bw, k0, k1] of segs) {
       let prev = null;
@@ -243,8 +243,9 @@
         if (e < 1e-14) { prev = null; continue; }
         const eT = e * Math.pow(10, 0.3 * Math.log2(f / 1000)); // +3 dB/oct so pink noise reads flat
         // logarithmic: position within the chosen dB range, then a contrast curve so loud and quiet differ clearly
-        let I = logB ? (10 * Math.log10(eT) - (refDb - span)) / span : eT / refS;
-        if (logB && I > 0) I = Math.pow(Math.min(1, I), 1.8);
+        // Sensitivity shifts the reference, Contrast sets the curve between quiet and loud
+        let I = logB ? (10 * Math.log10(eT) - (refDb - span)) / span : eT / refS * Math.pow(10, +$('nsens').value / 10);
+        if (I > 0) I = Math.pow(Math.min(1, I), gam);
         if (I <= 0.002) { prev = null; continue; }
         I = Math.min(1, blend + (1 - blend) * I);
         const ddb = AL[k] > 0 && AR[k] > 0 ? 10 * Math.log10(AR[k] / AL[k]) : (AR[k] > 0 ? 99 : -99);
@@ -588,10 +589,23 @@ registerProcessor('cap',Cap);`;
   $('fmin').addEventListener('change', setRange); $('fmax').addEventListener('change', setRange);
   $('focus').addEventListener('change', () => { nebClear = true; });
   const duo = () => { $('duo').hidden = $('ncm').value !== 'duo'; }; $('ncm').addEventListener('change', duo);
-  $('nset').addEventListener('click', () => { const p = $('nsetp'); p.hidden = !p.hidden; $('nset').setAttribute('aria-pressed', !p.hidden); });
+  // settings open in a floating window beside the panorama, so its size never changes
+  const nsetp = $('nsetp'); document.body.appendChild(nsetp);
+  function placeSet() {
+    if (nsetp.hidden) return;
+    const r = SEC_NEB.getBoundingClientRect(), w = nsetp.offsetWidth, h = nsetp.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let x = r.right + 10; if (x + w > vw - 8) x = r.left - w - 10; if (x < 8) x = Math.max(8, vw - w - 8);
+    const y = Math.max(8, Math.min(r.top, vh - h - 8));
+    nsetp.style.left = x + 'px'; nsetp.style.top = y + 'px';
+  }
+  const SEC_NEB = document.querySelector('section.neb');
+  $('nset').addEventListener('click', () => { nsetp.hidden = !nsetp.hidden; $('nset').setAttribute('aria-pressed', !nsetp.hidden); placeSet(); });
+  $('nsetx').addEventListener('click', () => { nsetp.hidden = true; $('nset').setAttribute('aria-pressed', false); });
+  addEventListener('scroll', placeSet, { passive: true }); addEventListener('resize', placeSet);
+  new ResizeObserver(placeSet).observe(SEC_NEB);
   $('reset').addEventListener('click', () => { loud.reset(); for (const k in pk) pk[k].fill(-200); nebClear = true; lastLoudTxt = 0; dirty = true; });
   // panorama settings are remembered
-  const NKEYS = ['ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'smode', 'smooth', 'resp', 'tilt', 'hold', 'sgch', 'agc', 'fftn', 'fpsT'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'smode', 'smooth', 'resp', 'tilt', 'hold', 'sgch', 'agc', 'fftn', 'fpsT'];
   try {
     const st = JSON.parse(localStorage.getItem('betteranalyse-settings') || '{}');
     for (const k of NKEYS) if (k in st) { const el = $(k); if (el.type === 'checkbox') el.checked = !!st[k]; else el.value = st[k]; }

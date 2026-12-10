@@ -92,7 +92,8 @@ body.drag main{outline:2px dashed var(--l);outline-offset:4px;border-radius:8px}
 .sw.dens{background:linear-gradient(90deg,#10224e,#1268a8,#38c4cc,#e8dc84,#fffff6)}
 .sw.anti{background:var(--anti)}
 .sw.line{height:2px;background:#fff}
-.nset{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;background:#0d1219;border:1px solid var(--edge);border-radius:6px;padding:8px 10px}
+.nset{position:fixed;z-index:50;width:300px;max-height:calc(100vh - 16px);overflow:auto;display:grid;gap:10px;background:#0d1219;border:1px solid #2f3e50;border-radius:8px;padding:10px 12px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.nseth{display:flex;justify-content:space-between;align-items:center;font:600 15px "Barlow Semi Condensed","Arial Narrow",sans-serif}
 .nset fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .nset legend{font:600 13px "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--ink);padding:0;margin-bottom:2px}
 .btn.sm{min-height:34px;padding:0 10px;font-size:14px}
@@ -135,10 +136,12 @@ main:not(.lay) .ehead{cursor:default}
         <label class="sel">Colour <select id="ncm"><option value="freq" selected>Frequency</option><option value="power">Power</option><option value="dyn">Dynamics</option><option value="pd">Power / dynamics</option><option value="duo">Duotone</option></select></label>
         <span id="duo" class="sel" hidden><input type="color" id="dtA" value="#ffd27a" aria-label="Particle start colour (max amplitude)"><input type="color" id="dtB" value="#1b3cff" aria-label="Particle end colour (min amplitude)"></span>
         <label class="sel">Focus <select id="focus"><option value="6">±6 dB</option><option value="12">±12 dB</option><option value="18" selected>±18 dB</option><option value="24">±24 dB</option><option value="30">±30 dB</option></select></label>
+        <label class="sel">Sensitivity <input type="range" id="nsens" min="-30" max="30" value="0" aria-label="Brightness sensitivity to input energy (dB)"></label>
         <button id="nset" class="btn sm" type="button" aria-pressed="false">Settings</button>
       </div>
     </div>
     <div id="nsetp" class="nset" hidden>
+      <div class="nseth"><b>Panorama settings</b><button id="nsetx" class="btn sm" type="button" aria-label="Close settings">Close</button></div>
       <fieldset><legend>Range</legend>
         <label class="sel">Min freq <select id="fmin"><option value="20" selected>20 Hz</option><option value="30">30 Hz</option><option value="40">40 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option></select></label>
         <label class="sel">Max freq <select id="fmax"><option value="200">200 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="2000">2 kHz</option><option value="5000">5 kHz</option><option value="10000">10 kHz</option><option value="20000" selected>20 kHz</option></select></label>
@@ -148,7 +151,8 @@ main:not(.lay) .ehead{cursor:default}
         <label class="chk"><input type="checkbox" id="autor" checked>AutoScale release</label>
         <label class="sel">Linear blend range <input type="range" id="lblend" min="0" max="60" value="4"></label>
         <label class="chk"><input type="checkbox" id="logb" checked>Log blending</label>
-        <label class="sel">Dynamic range <select id="ndr"><option value="30">30 dB</option><option value="42">42 dB</option><option value="54" selected>54 dB</option><option value="66">66 dB</option></select></label>
+        <label class="sel">Dynamic range <select id="ndr"><option value="30">30 dB</option><option value="42">42 dB</option><option value="54" selected>54 dB</option><option value="66">66 dB</option><option value="78">78 dB</option><option value="90">90 dB</option><option value="102">102 dB</option><option value="120">120 dB</option></select></label>
+        <label class="sel">Contrast <input type="range" id="ngam" min="0.5" max="3" step="0.1" value="1.8"></label>
       </fieldset>
       <fieldset><legend>Display</legend>
         <label class="sel">Passes <select id="passes"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
