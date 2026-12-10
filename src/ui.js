@@ -449,6 +449,7 @@
       const n = sourceList().find(s => s.id === P.src()), nm = n ? n.name : 'L/R';
       el.dataset.name = `${TYPES[item.type]}${item.id.replace(/\D/g, '') > 1 ? ' ' + item.id.replace(/\D/g, '') : ''} · ${nm}`;
       const head = el.querySelector('.ehead b'); if (head) head.textContent = el.dataset.name;
+      const st = el.querySelector('.ph h2 .srcn'); if (st) st.textContent = nm;
     };
 
     if (item.type === 'spec') {
@@ -502,7 +503,7 @@
           for (let v = top; v >= bot; v -= 12) { const y = Y(v); o.strokeStyle = v % 24 ? 'rgba(200,215,235,.05)' : 'rgba(200,215,235,.11)'; o.beginPath(); o.moveTo(x0, y); o.lineTo(x0 + pw, y); o.stroke(); }
           freqGrid(o, x0, y0, pw, ph, false);
           o.fillStyle = rainbowX(o, x0, pw); o.globalAlpha = 0.85; o.fillRect(x0, yB + 2, pw, 2.5); o.globalAlpha = 1;
-          for (let v = top; v >= bot; v -= 24) label(o, fr(v, 0), x0 - 6, Y(v), 'right');
+          { const st = Math.abs(Y(top) - Y(top - 24)) >= 14 ? 24 : Math.abs(Y(top) - Y(top - 48)) >= 14 ? 48 : top - bot; for (let v = top; v >= bot; v -= st) label(o, fr(v, 0), x0 - 6, Y(v), 'right'); } // no overlapping labels on short panels
           for (const f in NLAB) if (W > 420 || ['100', '1k', '10k'].includes(NLAB[f])) label(o, NLAB[f], x0 + pw * tOf(+f), H - 10, +f === 20 ? 'left' : +f === 20000 ? 'right' : 'center');
         }
         q('kA').textContent = ms ? 'M' : 'L'; q('kB').textContent = ms ? 'S' : 'R';
@@ -1485,10 +1486,13 @@ registerProcessor('cap',Cap);`;
   $('moveLay').addEventListener('change', () => { document.body.classList.toggle('edit', $('moveLay').checked); apply(); });
   /* layout presets: panel arrangement, each panel's settings and the analyser settings (not the device, format, FFT or frame rate) */
   const PKEY = 'betteranalyse-layout-presets', PSKIP = new Set(['fftn', 'fpsT']);
+  /*PRESETS*/
   const userPresets = () => store.get(PKEY, {});
-  const snapshot = () => { const set = {}; for (const k of NKEYS) if (!PSKIP.has(k)) { const el = $(k); set[k] = el.type === 'checkbox' ? el.checked : el.value; } return { lay: clone(LAY), set, page: PAGE }; };
+  const snapshot = () => { const set = {}; for (const k of NKEYS) if (!PSKIP.has(k)) { const el = $(k); set[k] = el.type === 'checkbox' ? el.checked : el.value; } return { lay: clone(LAY), set, page: PAGE, fmt: $('fmt').value }; };
   function loadPreset(name) {
-    const pr = name === '' ? { lay: clone(DEF), set: DEFSET } : userPresets()[name]; if (!pr) return;
+    const pr = name === '' ? { lay: clone(DEF), set: DEFSET } : name.startsWith('f:') ? FACTORY[name.slice(2)] : userPresets()[name]; if (!pr) return;
+    // a preset made for a format switches the app to it first, so its panels find their sources (Lss/Rss, LFE…)
+    if (pr.fmt && [...$('fmt').options].some(o => o.value === pr.fmt) && $('fmt').value !== pr.fmt) { $('fmt').value = pr.fmt; $('fmt').dispatchEvent(new Event('change')); }
     PAGE = 0;
     for (const [id, P] of panels) { P.destroy ? P.destroy() : P.el.remove(); delete SEC[id]; } panels.clear();
     LAY = clone(pr.lay).filter(o => STATIC[o.type] || TYPES[o.type]);
@@ -1502,20 +1506,23 @@ registerProcessor('cap',Cap);`;
     store.set('betteranalyse-layout-preset', name);
   }
   function presetMenu(sel) {
-    const names = Object.keys(userPresets()).sort((a, b) => a.localeCompare(b));
-    $('lpSel').innerHTML = '<option value="">Default</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    $('lpSel').value = names.includes(sel) ? sel : ''; $('lpDel').disabled = $('lpUpd').disabled = !$('lpSel').value;
+    const names = Object.keys(userPresets()).sort((a, b) => a.localeCompare(b)), fac = Object.keys(FACTORY);
+    $('lpSel').innerHTML = '<option value="">Default</option><optgroup label="Built-in">' + fac.map(n => `<option value="f:${esc(n)}">${esc(n)}</option>`).join('') + '</optgroup>'
+      + (names.length ? '<optgroup label="My presets">' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + '</optgroup>' : '');
+    $('lpSel').value = names.includes(sel) || (sel.startsWith('f:') && fac.includes(sel.slice(2))) ? sel : ''; lpBtns();
   }
+  // Save and Delete only for your own presets (Default and built-in ones stay as they are: use Save as)
+  function lpBtns() { const v = $('lpSel').value; $('lpDel').disabled = $('lpUpd').disabled = !v || v.startsWith('f:'); }
   const lpMsg = t => { $('lpMsg').textContent = t; $('lpMsg').hidden = !t; placeAll(); };
   $('lpFit').addEventListener('click', () => { PAGE = contentRows(); savePage(); apply(); });
-  $('lpSel').addEventListener('change', () => { loadPreset($('lpSel').value); $('lpDel').disabled = $('lpUpd').disabled = !$('lpSel').value; lpMsg(''); });
+  $('lpSel').addEventListener('change', () => { loadPreset($('lpSel').value); lpBtns(); lpMsg(''); });
   $('lpUpd').addEventListener('click', () => {
-    const name = $('lpSel').value; if (!name) return;
+    const name = $('lpSel').value; if (!name || name.startsWith('f:')) return;
     const all = userPresets(); all[name] = snapshot(); store.set(PKEY, all); lpMsg(`"${name}" saved.`);
   });
   $('lpSave').addEventListener('click', () => {
     const name = $('lpName').value.trim(); if (!name) { lpMsg('Type a name first.'); $('lpName').focus(); return; }
-    if (name.toLowerCase() === 'default') { lpMsg('Default is the factory preset, pick another name.'); return; }
+    if (name.toLowerCase() === 'default' || name.startsWith('f:')) { lpMsg('Default is the factory preset, pick another name.'); return; }
     const all = userPresets(), existed = name in all; all[name] = snapshot(); store.set(PKEY, all);
     store.set('betteranalyse-layout-preset', name); presetMenu(name); $('lpName').value = '';
     lpMsg(existed ? `"${name}" updated.` : `"${name}" saved.`);
