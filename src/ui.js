@@ -35,7 +35,8 @@
      Canonical names in ITU-R BS.2051 / SMPTE ST 2036-2 order (the Dolby Atmos renderer's output order).
      5.x uses Ls/Rs; 7.x and above use side (Lss/Rss) and rear (Lrs/Rrs) surrounds. */
   const LAYOUTS = {
-    '2.0': ['L', 'R'], '3.0': ['L', 'R', 'C'], '4.0': ['L', 'R', 'Ls', 'Rs'],
+    '2.0': ['L', 'R'], '2.1': ['L', 'R', 'LFE'], '3.0': ['L', 'R', 'C'], '3.1': ['L', 'R', 'C', 'LFE'],
+    '4.0': ['L', 'R', 'Ls', 'Rs'], '4.1': ['L', 'R', 'LFE', 'Ls', 'Rs'],
     '5.0': ['L', 'R', 'C', 'Ls', 'Rs'], '5.1': ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'],
     '7.0': ['L', 'R', 'C', 'Lss', 'Rss', 'Lrs', 'Rrs'], '7.1': ['L', 'R', 'C', 'LFE', 'Lss', 'Rss', 'Lrs', 'Rrs'],
     '5.1.2': ['L', 'R', 'C', 'LFE', 'Ls', 'Rs', 'Ltm', 'Rtm'], '5.1.4': ['L', 'R', 'C', 'LFE', 'Ls', 'Rs', 'Ltf', 'Rtf', 'Ltr', 'Rtr'],
@@ -716,7 +717,7 @@
   }
 
   /* ---- Sound field with heights (prototype): Layers (two plans side by side), 3D (fixed oblique), Dome (drag to turn) ---- */
-  let camYaw = 0.5, camPit = 0.7;
+  const CAM0 = [0, 0.55]; let camYaw = CAM0[0], camPit = CAM0[1];
   const EL_TOP = Math.PI / 4; // top speakers at 45° (ITU-R BS.2051 upper layer)
   function sf3D(g, W, H, sps, view, tint, BASE, lvOf, now, pmode, lfeW) {
     const Wd = W - lfeW, layers = view === 'layers';
@@ -728,7 +729,7 @@
       proj = (az, top, r) => { const c = top ? cT : cL; return [c[0] + Math.sin(az) * r * R, c[1] - Math.cos(az) * r * R, R / 110, 0]; };
       g.font = FONT; g.fillStyle = COL.dim; g.textAlign = 'center'; g.fillText('Ear level', cL[0], H - 8); g.fillText('Height', cT[0], H - 8);
     } else {
-      const yaw = view === 'dome' ? camYaw : 0, pit = view === 'dome' ? camPit : 0.55, cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit);
+      const yaw = camYaw, pit = camPit, cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), spt = Math.sin(pit);
       const top = Math.max(cp + 0.25 * spt, spt), bot = spt, SC = Math.max(20, Math.min(Wd / 2.5, (H - 36) / (top + bot + 0.15))), cx0 = Wd / 2, cy0 = 18 + top * SC;
       P3 = (x, y, z) => { const X = x * cyw - y * syw, Y = x * syw + y * cyw, up = z * cp + Y * spt, dp = Y * cp - z * spt, s = 3.4 / (3.4 + dp); return [cx0 + X * s * SC, cy0 - up * s * SC, s * SC / 110, dp]; };
       proj = (az, top, r) => { const k = top ? Math.cos(EL_TOP) : 1; return P3(Math.sin(az) * r * k, Math.cos(az) * r * k, top ? Math.sin(EL_TOP) : 0); };
@@ -762,7 +763,7 @@
         const prev = L[(j - 1 + L.length) % L.length], next = L[(j + 1) % L.length];
         let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < L.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
         if (L.length <= 2) { a0 = sp.az - 0.5; a1 = sp.az + 0.5; }
-        if (top) { a0 = Math.max(a0, sp.az - 0.42); a1 = Math.min(a1, sp.az + 0.42); }
+        { const lim = top ? 0.42 : 0.7; a0 = Math.max(a0, sp.az - lim); a1 = Math.min(a1, sp.az + lim); } // a segment never spans more than ±40° (LCR, 5.1 rears)
         const pts = Array.from({ length: 13 }, (_, i) => proj(a0 + 0.03 + (a1 - a0 - 0.06) * i / 12, top, 1));
         arcs.push({ sp, pts, depth: pts[6][3], j });
       });
@@ -813,15 +814,16 @@
 
   {
     let drag = null;
-    cVec.addEventListener('pointerdown', e => { if ($('sfview').value !== 'dome' || $('sfm').value !== 'field') return; drag = [e.clientX, e.clientY, camYaw, camPit]; cVec.setPointerCapture(e.pointerId); });
+    cVec.addEventListener('pointerdown', e => { if ($('sfview').value !== '3d' || $('sf2d').checked || $('sfm').value !== 'field') return; drag = [e.clientX, e.clientY, camYaw, camPit]; cVec.setPointerCapture(e.pointerId); });
     cVec.addEventListener('pointermove', e => { if (!drag) return; camYaw = drag[2] + (e.clientX - drag[0]) * 0.008; camPit = Math.max(0.15, Math.min(1.5, drag[3] + (e.clientY - drag[1]) * 0.006)); dirty = true; });
     cVec.addEventListener('pointerup', () => { drag = null; });
+    cVec.addEventListener('dblclick', () => { camYaw = CAM0[0]; camPit = CAM0[1]; dirty = true; });
   }
   function renderVec(fresh) {
     const resized = fit(cVec, 1), W = cVec._w, H = cVec._h, g = ctx2(cVec, 1), cxp = W / 2, cyp = H / 2;
     const field = $('sfm').value === 'field', d = dpr(), lfe = chIdx('LFE'), showLfe = field && C1s('sflfe') && lfe >= 0;
     const Rr = Math.max(20, Math.min(W - (showLfe ? 40 : 0), H) / 2 - 30), Rin = Rr - 26; // outer ring = channel meters; inside = field
-    const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now(), v3 = field && $('sfview').value !== 'flat' && C1s('sftop') && sfSpeakers().some(s => s.top);
+    const RNG = Vs('sfrng'), MR = Vs('sfmrng'), now = performance.now(), sv = $('sfview').value, v3 = field && !$('sf2d').checked && (sv === '3d' || (sv === 'layers' && sfSpeakers().some(s => s.top)));
     const key = [W, H, field, v3, chNames.join(','), RNG, C1s('sfrings'), C1s('sflab'), C1s('sftop'), showLfe].join('|');
     if (fit(cVecO, d) || ov.vec || key !== sfKey) {
       ov.vec = false; sfKey = key; const o = ctx2(cVecO, d); o.fillStyle = COL.bg; o.fillRect(0, 0, W, H);
@@ -875,6 +877,7 @@
         let a0 = (sp.az + (j ? prev.az : prev.az - 2 * Math.PI)) / 2, a1 = (sp.az + (j < ear.length - 1 ? next.az : next.az + 2 * Math.PI)) / 2;
         if (ear.length === 1) { a0 = sp.az - 0.4; a1 = sp.az + 0.4; }
         if (ear.length === 2) { a0 = sp.az - 0.5; a1 = sp.az + 0.5; }
+        a0 = Math.max(a0, sp.az - 0.7); a1 = Math.min(a1, sp.az + 0.7);
         const s0 = a0 - Math.PI / 2 + 0.02, s1 = a1 - Math.PI / 2 - 0.02;
         g.beginPath(); g.arc(cxp, cyp, Rr, s0, s1); g.arc(cxp, cyp, Rr - 14, s1, s0, true); g.closePath(); g.fillStyle = 'rgba(140,160,180,.07)'; g.fill();
         glowArc(Rr - 14, Rr, s0, s1, tint(sp.n), lvOf(chDisp[sp.i]), j);
@@ -1062,6 +1065,7 @@
     layName = want === 'auto' ? (AUTO[devCh] || (devCh >= 16 ? '9.1.6' : devCh >= 12 ? '7.1.4' : devCh >= 8 ? '7.1' : devCh >= 6 ? '5.1' : '2.0')) : want;
     chNames = ordered(LAYOUTS[layName], ord);
     nIn = Math.max(chNames.length, 1);
+    { const tops = chNames.some(n => TOP.has(n)); $('sftop').closest('label').hidden = !tops; $('sfview').querySelector('[value="layers"]').hidden = !tops; }
     buildPairs();
     matLoad();
     initEngines();
@@ -1189,7 +1193,7 @@ registerProcessor('cap',Cap);`;
   drawerize(SEC_SF, sfsetp, $('sfsetx'), $('sfset'));
   drawerize(document.querySelector('section.loud'));
   const sfApply = () => { sfTau = +$('sfresp').value; if (corr) corr.tau = +$('sfct').value; chPk = []; ov.vec = true; dirty = true; lastLoudTxt = 0; };
-  for (const id of ['sfct', 'sfcol', 'sfpart', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
+  for (const id of ['sfct', 'sfcol', 'sfpart', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe']) { $(id).addEventListener('change', sfApply); $(id).addEventListener('input', sfApply); }
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
   new ResizeObserver(placeAll).observe(SEC_NEB);
 
@@ -1217,7 +1221,7 @@ registerProcessor('cap',Cap);`;
       else { el.value = st[k]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = DEFSET[k]; }
     }
   }
-  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfpart', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
+  const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'sfct', 'sfcol', 'sfpart', 'sf2d', 'sfview', 'sfresp', 'sftop', 'sflfe', 'fftn', 'fpsT', 'target'];
   {
     for (const k of NKEYS) { const el = $(k); DEFSET[k] = el.type === 'checkbox' ? el.checked : el.value; }
     const st = store.get('betteranalyse-settings', {});
@@ -1225,7 +1229,9 @@ registerProcessor('cap',Cap);`;
     N = +$('fftn').value; NBF.min = +$('fmin').value; NBF.max = +$('fmax').value; duo();
     const f = store.get('betteranalyse-format', null); if (f) { $('fmt').value = f[0]; $('ord').value = f[1]; }
   }
-  sfTau = +$('sfresp').value; agcVis();
+  const viewVis = () => { $('sfview').closest('label').hidden = $('sf2d').checked; };
+  $('sf2d').addEventListener('change', viewVis);
+  sfTau = +$('sfresp').value; agcVis(); viewVis();
   const saveSettings = () => { const st = {}; for (const k of NKEYS) { const el = $(k); st[k] = el.type === 'checkbox' ? el.checked : el.value; } store.set('betteranalyse-settings', st); };
   for (const k of NKEYS) { $(k).addEventListener('change', saveSettings); $(k).addEventListener('input', saveSettings); }
 

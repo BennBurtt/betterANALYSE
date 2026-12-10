@@ -55,7 +55,7 @@ input[type=range]{accent-color:var(--l);width:120px}
   <div class="grp">
     <button id="live" class="btn pri" type="button" hidden>Start input</button>
     <select id="dev" aria-label="Audio input device"></select>
-    <label class="sel">Format <select id="fmt"><option value="auto" selected>Auto</option><option>2.0</option><option>3.0</option><option>4.0</option><option>5.0</option><option>5.1</option><option>7.0</option><option>7.1</option><option>5.1.2</option><option>5.1.4</option><option>7.1.2</option><option>7.1.4</option><option>9.1.4</option><option>9.1.6</option></select></label>
+    <label class="sel">Format <select id="fmt"><option value="auto" selected>Auto</option><option>2.0</option><option>2.1</option><option>3.0</option><option>3.1</option><option>4.0</option><option>4.1</option><option>5.0</option><option>5.1</option><option>7.0</option><option>7.1</option><option>5.1.2</option><option>5.1.4</option><option>7.1.2</option><option>7.1.4</option><option>9.1.4</option><option>9.1.6</option></select></label>
     <label class="sel">Order <select id="ord"><option value="itu" selected>ITU-R / SMPTE</option><option value="film">Film / Pro Tools</option><option value="dts">DTS</option></select></label>
   </div>
   <div class="grp">
@@ -80,7 +80,8 @@ input[type=range]{accent-color:var(--l);width:120px}
   </fieldset>
   <fieldset><legend>Field</legend>
     <label class="sel">Colour <select id="sfcol"><option value="b" selected>Blue</option><option value="g">Green</option><option value="r">Red</option></select></label>
-    <label class="sel">Heights view <select id="sfview"><option value="flat">Flat</option><option value="layers">Layers</option><option value="3d" selected>3D</option><option value="dome">Dome (drag)</option></select></label>
+    <label class="chk"><input type="checkbox" id="sf2d">2D view</label>
+    <label class="sel">View <select id="sfview" title="3D: drag to turn, double-click to reset"><option value="3d" selected>3D</option><option value="layers">Layers (heights)</option></select></label>
     <label class="sel">Frequencies <select id="sfpart"><option value="off">Off</option><option value="rays">Rays</option><option value="clouds" selected>Clouds</option><option value="field">Field</option></select></label>
     <label class="sel">Response <select id="sfresp"><option value="0.1">Fast</option><option value="0.3" selected>Medium</option><option value="1">Slow</option></select></label>
     <label class="chk"><input type="checkbox" id="sftop" checked>Height channels</label>
