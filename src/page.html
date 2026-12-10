@@ -114,6 +114,7 @@ input[type=range]{accent-color:var(--l);width:120px}
 </div>
 
 <style>
+.sgcpu{display:grid;grid-template-columns:auto minmax(80px,1fr) 3.4em;box-sizing:border-box;align-items:center;gap:8px;width:100%;font-size:13px}.cbar{position:relative;height:6px;border-radius:3px;background:#161d25;border:1px solid var(--edge);overflow:hidden}.cbar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:var(--ok)}
 .floatwin.matwin{width:auto;max-width:calc(100vw - 16px)}
 .mhelp{margin:0;font-size:13px;color:var(--dim);max-width:520px}
 .mscroll{overflow:auto;max-height:calc(100vh - 190px)}
@@ -313,15 +314,23 @@ main:not(.lay) .ehead{cursor:default}
     <div class="fig"><canvas class="dyn"></canvas><canvas class="ov" aria-hidden="true"></canvas></div>
     <div class="nset floatwin sgwin" hidden>
       <div class="nseth"><b class="sgwt">Spectrogram settings</b><button class="btn sm sgx" type="button">Close</button></div>
+      <fieldset><legend>Analysis</legend>
+        <label class="sel">Type <select class="sgtype"><option value="stft" selected>Regular STFT</option><option value="multi">Multi-resolution</option></select></label>
+        <label class="sel">FFT size <select class="sgfft"><option value="256">256</option><option value="512">512</option><option value="1024">1024</option><option value="2048">2048</option><option value="4096">4096</option><option value="8192" selected>8192</option><option value="16384">16384</option><option value="32768">32768</option></select></label>
+        <label class="sel">Frequency overlap <select class="sgpad"><option value="1">None</option><option value="2" selected>2x padding</option><option value="4">4x padding</option><option value="8">8x padding</option></select></label>
+        <label class="sel">Window <select class="sgwfn"><option value="rect">Rectangular</option><option value="bart">Bartlett</option><option value="hamm">Hamming</option><option value="hann">Hann</option><option value="black">Blackman</option><option value="bh" selected>Blackman-Harris</option><option value="cos3">cos³</option><option value="k10">Kaiser-10</option><option value="k15">Kaiser-15</option><option value="k20">Kaiser-20</option><option value="g80">Gauss 80 dB</option><option value="g140">Gauss 140 dB</option><option value="g200">Gauss 200 dB</option></select></label>
+        <label class="sel">Time overlap <select class="sgov"><option value="1">None</option><option value="2">2x</option><option value="4" selected>4x</option><option value="8">8x</option><option value="16">16x</option><option value="32">32x</option></select></label>
+        <div class="sgcpu"><span class="lk">CPU</span><div class="cbar"><i class="sgcpub"></i></div><span class="sgcpuv num">0 %</span></div>
+      </fieldset>
       <fieldset><legend>Frequency</legend>
-        <label class="sel">Scale <select class="sgscale"><option value="log" selected>Logarithmic</option><option value="xlog">Extended log</option><option value="mel">Mel</option><option value="lin">Linear</option></select></label>
+        <label class="sel">Scale <select class="sgscale"><option value="lin">Linear</option><option value="mel">Mel</option><option value="bark">Bark</option><option value="log" selected>Log</option><option value="xlog">Extended Log</option></select></label>
         <label class="sel">Min freq <select class="sgfmin"><option value="20" selected>20 Hz</option><option value="30">30 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option></select></label>
         <label class="sel">Max freq <select class="sgfmax"><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="2000">2 kHz</option><option value="5000">5 kHz</option><option value="10000">10 kHz</option><option value="16000">16 kHz</option><option value="20000" selected>20 kHz</option><option value="24000">Nyquist</option></select></label>
-        <label class="sel">Resolution <select class="sgres"><option value="0">Max</option><option value="0.0208" selected>1/48 oct</option><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667">1/6 oct</option></select></label>
+        <label class="sel">Smoothing <select class="sgres"><option value="0" selected>None</option><option value="0.0208">1/48 oct</option><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667">1/6 oct</option></select></label>
       </fieldset>
       <fieldset><legend>Amplitude</legend>
-        <label class="sel">Floor <select class="sgfloor"><option value="-140">−140 dB</option><option value="-120">−120 dB</option><option value="-100" selected>−100 dB</option><option value="-90">−90 dB</option><option value="-80">−80 dB</option><option value="-70">−70 dB</option><option value="-60">−60 dB</option></select></label>
-        <label class="sel">Ceiling <select class="sgceil"><option value="0">0 dB</option><option value="-6">−6 dB</option><option value="-12" selected>−12 dB</option><option value="-18">−18 dB</option><option value="-24">−24 dB</option><option value="-30">−30 dB</option></select></label>
+        <label class="sel">Range low <input type="range" class="sgfloor" min="-160" max="-40" step="1" value="-100"><span class="sgflv num">−100 dB</span></label>
+        <label class="sel">Range high <input type="range" class="sgceil" min="-80" max="12" step="1" value="-12"><span class="sgclv num">−12 dB</span></label>
         <label class="sel">Contrast <input type="range" class="sggam" min="0.4" max="3" step="0.1" value="1"></label>
         <label class="sel">Slope <select class="sgtilt"><option value="0">0 dB/oct</option><option value="3" selected>+3 dB/oct</option><option value="4.5">+4.5 dB/oct</option></select></label>
       </fieldset>
@@ -330,11 +339,11 @@ main:not(.lay) .ehead{cursor:default}
         <label class="sel">Direction <select class="sgdir"><option value="h" selected>Right to left</option><option value="v">Top to bottom (waterfall)</option></select></label>
       </fieldset>
       <fieldset><legend>Display</legend>
-        <label class="sel">Colour map <select class="sgcmap"><option value="ice" selected>Ice</option><option value="fire">Fire</option><option value="spec">Spectrum</option><option value="green">Green</option><option value="mono">Grey</option></select></label>
+        <label class="sel">Colour map <select class="sgcmap"><option value="ice" selected>Ice</option><option value="bp">Blue to purple</option><option value="fire">Fire</option><option value="spec">Spectrum</option><option value="green">Green</option><option value="mono">Grey</option></select></label>
         <label class="chk"><input type="checkbox" class="sgfgrid">Frequency grid</label>
         <label class="chk"><input type="checkbox" class="sgtgrid">Time grid</label>
         <label class="chk"><input type="checkbox" class="sgflab" checked>Frequency labels</label>
-        <label class="chk"><input type="checkbox" class="sgbar" checked>Colour scale</label>
+        <label class="chk"><input type="checkbox" class="sgbar" checked>Show colour map</label>
       </fieldset>
     </div>
   </section>
