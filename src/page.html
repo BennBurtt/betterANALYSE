@@ -220,7 +220,7 @@ main:not(.lay) .ehead{cursor:default}
       <h2>Loudness</h2>
       <div class="ctl"><label class="sel">Target <select id="target"><optgroup label="Broadcast"><option value="r128" selected>EBU R128 (−23)</option><option value="a85">ATSC A/85 (−24)</option></optgroup><optgroup label="Video streaming"><option value="nfx">Netflix (−27, dialogue)</option><option value="dsn">Disney+ (−27, dialogue)</option><option value="apv">Prime Video (−24)</option></optgroup><optgroup label="Music"><option value="m16">−16 LUFS</option><option value="m14">−14 LUFS</option></optgroup></select></label></div>
     </div>
-    <div class="lbig"><div><span class="lk">Integrated</span><b id="lI" class="num big">−∞</b><span class="lu">LUFS</span></div><p id="lD"></p></div>
+    <div class="lbig"><div><span class="lk">Integrated</span><b id="lI" class="num big">−∞</b><span class="lu">LUFS</span><button id="lReset" class="btn sm" type="button" title="Reset integrated, LRA and peaks">Reset</button></div><p id="lD"></p></div>
     <p id="lN" class="lnote" hidden></p>
     <p id="lSrc" class="lsrc"></p>
     <div class="lgrid">
@@ -257,9 +257,37 @@ main:not(.lay) .ehead{cursor:default}
       <div class="ctl">
         <label class="sel">Source <select class="src"></select></label>
         <label class="sel">Channel <select class="sgch"><option value="m" selected>Mid</option><option value="s">Side</option><option value="l">Left</option><option value="r">Right</option></select></label>
+        <label class="chk"><input type="checkbox" class="sgfrz">Freeze</label>
+        <button class="btn sm sgset" type="button" aria-pressed="false">Settings</button>
       </div>
     </div>
     <div class="fig"><canvas class="dyn"></canvas><canvas class="ov" aria-hidden="true"></canvas></div>
+    <div class="nset floatwin sgwin" hidden>
+      <div class="nseth"><b class="sgwt">Spectrogram settings</b><button class="btn sm sgx" type="button">Close</button></div>
+      <fieldset><legend>Frequency</legend>
+        <label class="sel">Scale <select class="sgscale"><option value="log" selected>Logarithmic</option><option value="xlog">Extended log</option><option value="mel">Mel</option><option value="lin">Linear</option></select></label>
+        <label class="sel">Min freq <select class="sgfmin"><option value="20" selected>20 Hz</option><option value="30">30 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option></select></label>
+        <label class="sel">Max freq <select class="sgfmax"><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="2000">2 kHz</option><option value="5000">5 kHz</option><option value="10000">10 kHz</option><option value="16000">16 kHz</option><option value="20000" selected>20 kHz</option><option value="24000">Nyquist</option></select></label>
+        <label class="sel">Resolution <select class="sgres"><option value="0">Max</option><option value="0.0208" selected>1/48 oct</option><option value="0.0417">1/24 oct</option><option value="0.0833">1/12 oct</option><option value="0.1667">1/6 oct</option></select></label>
+      </fieldset>
+      <fieldset><legend>Amplitude</legend>
+        <label class="sel">Floor <select class="sgfloor"><option value="-140">−140 dB</option><option value="-120">−120 dB</option><option value="-100" selected>−100 dB</option><option value="-90">−90 dB</option><option value="-80">−80 dB</option><option value="-70">−70 dB</option><option value="-60">−60 dB</option></select></label>
+        <label class="sel">Ceiling <select class="sgceil"><option value="0">0 dB</option><option value="-6">−6 dB</option><option value="-12" selected>−12 dB</option><option value="-18">−18 dB</option><option value="-24">−24 dB</option><option value="-30">−30 dB</option></select></label>
+        <label class="sel">Contrast <input type="range" class="sggam" min="0.4" max="3" step="0.1" value="1"></label>
+        <label class="sel">Slope <select class="sgtilt"><option value="0">0 dB/oct</option><option value="3" selected>+3 dB/oct</option><option value="4.5">+4.5 dB/oct</option></select></label>
+      </fieldset>
+      <fieldset><legend>Time</legend>
+        <label class="sel">Length <select class="sgspan"><option value="3">3 s</option><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+        <label class="sel">Direction <select class="sgdir"><option value="h" selected>Right to left</option><option value="v">Top to bottom (waterfall)</option></select></label>
+      </fieldset>
+      <fieldset><legend>Display</legend>
+        <label class="sel">Colour map <select class="sgcmap"><option value="ice" selected>Ice</option><option value="fire">Fire</option><option value="spec">Spectrum</option><option value="green">Green</option><option value="mono">Grey</option></select></label>
+        <label class="chk"><input type="checkbox" class="sgfgrid">Frequency grid</label>
+        <label class="chk"><input type="checkbox" class="sgtgrid">Time grid</label>
+        <label class="chk"><input type="checkbox" class="sgflab" checked>Frequency labels</label>
+        <label class="chk"><input type="checkbox" class="sgbar" checked>Colour scale</label>
+      </fieldset>
+    </div>
   </section>
 </template>
 <template id="t-bc">

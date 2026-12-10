@@ -119,6 +119,11 @@ var ENG = (function () {
     this.M = -Infinity; this.S = -Infinity; this.I = -Infinity; this.LRA = 0; this.hist = [];
     if (this.tp) this.tp.forEach(function (t) { t.max = t.smax = 0; });
   };
+  // resets integrated, LRA and peaks; momentary and short term keep running
+  Loudness.prototype.resetIntegrated = function () {
+    this.blocks = []; this.st = []; this.I = -Infinity; this.LRA = 0;
+    this.tp.forEach(function (t) { t.max = t.smax = 0; });
+  };
   Loudness.prototype.truePeak = function () { var m = 0; this.tp.forEach(function (t) { if (t.max > m) m = t.max; }); return m; };
   Loudness.prototype.samplePeak = function () { var m = 0; this.tp.forEach(function (t) { if (t.smax > m) m = t.smax; }); return m; };
   function lufs(z) { return z > 0 ? -0.691 + 10 * Math.log10(z) : -Infinity; }

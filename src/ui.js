@@ -21,6 +21,16 @@
     }
   }
 
+  /* extra spectrogram colour maps */
+  const mkMap = st => { const m = new Uint8ClampedArray(768); for (let i = 0; i < 256; i++) { const t = i / 255; let j = 0; while (t > st[j + 1][0]) j++; const a = st[j], b = st[j + 1], u = (t - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) m[i * 3 + c] = a[1][c] + (b[1][c] - a[1][c]) * u; } return m; };
+  const SGMAPS = {
+    ice: CMAP,
+    fire: mkMap([[0, BG], [0.2, [60, 8, 40]], [0.42, [150, 20, 40]], [0.62, [226, 90, 20]], [0.82, [250, 200, 60]], [1, [255, 255, 235]]]),
+    spec: mkMap([[0, BG], [0.14, [40, 10, 90]], [0.3, [20, 60, 200]], [0.46, [20, 180, 200]], [0.62, [60, 210, 80]], [0.78, [240, 220, 40]], [0.9, [250, 110, 30]], [1, [255, 40, 40]]]),
+    green: mkMap([[0, BG], [0.3, [10, 70, 30]], [0.6, [40, 170, 70]], [0.85, [150, 240, 140]], [1, [240, 255, 235]]]),
+    mono: mkMap([[0, BG], [1, [245, 248, 252]]])
+  };
+
   /* ================= Channel formats =================
      Canonical names in ITU-R BS.2051 / SMPTE ST 2036-2 order (the Dolby Atmos renderer's output order).
      5.x uses Ls/Rs; 7.x and above use side (Lss/Rss) and rear (Lrs/Rrs) surrounds. */
@@ -412,13 +422,13 @@
   function makePanel(item) {
     const el = document.getElementById('t-' + item.type).content.firstElementChild.cloneNode(true);
     el.dataset.id = item.id; item.cfg = item.cfg || {};
-    const q = c => el.querySelector('.' + c), dyn = q('dyn'), ovc = el.querySelector('canvas.ov');
+    const q = c => el.querySelector('.' + c) || (el._win && el._win.querySelector('.' + c)), dyn = q('dyn'), ovc = el.querySelector('canvas.ov');
     const P = { el, item, type: item.type, ov: true };
     // controls are remembered per panel
     el.querySelectorAll('select, input').forEach(c => {
       const k = c.classList[0];
       if (k in item.cfg) { if (c.type === 'checkbox') c.checked = item.cfg[k]; else c.value = item.cfg[k]; }
-      c.addEventListener('change', () => { item.cfg[k] = c.type === 'checkbox' ? c.checked : c.value; saveLayout(); P.ov = true; if (k === 'src') { P.reset && P.reset(); P.title(); } dirty = true; });
+      c.addEventListener('change', () => { item.cfg[k] = c.type === 'checkbox' ? c.checked : c.value; saveLayout(); P.ov = true; if (k === 'src') { P.reset && P.reset(); P.title(); } P.onCfg && P.onCfg(k); dirty = true; });
     });
     P.src = () => q('src').value;
     P.refreshSources = () => { item.cfg.src = fillSources(q('src'), item.cfg.src || 'dmx'); P.title(); };
@@ -488,39 +498,125 @@
     }
 
     if (item.type === 'sg') {
-      let off = document.createElement('canvas'), F = null, key = '', acc = 0;
-      const geo = (W, H) => ({ x0: 40, y0: 8, pw: Math.max(10, Math.round(W - 50)), ph: Math.max(10, Math.round(H - 16)) });
-      P.reset = () => { const g = off.getContext('2d'); g.fillStyle = COL.bg; g.fillRect(0, 0, off.width, off.height); };
-      P.analyze = (end, dt) => {
-        if (!dyn._w) return;
-        const { pw, ph } = geo(dyn._w, dyn._h);
-        if (off.width !== pw || off.height !== ph) return;
-        if (key !== ph + '|' + N + '|' + fs) { F = Float64Array.from({ length: ph }, (_, y) => fAt((ph - 0.5 - y) / ph)); key = ph + '|' + N + '|' + fs; }
-        acc += dt * 70; const step = Math.floor(acc); if (step < 1) return; acc -= step;
-        const a = computeAna(getAna(P.src()), end), ch = q('sgch').value;
-        const C = { m: a.cM, s: a.cS, l: a.cL, r: a.cR }[ch], p = { m: a.pM, s: a.pS, l: a.pL, r: a.pR }[ch], h24 = Math.pow(2, 1 / 48);
-        const g = off.getContext('2d'), w = Math.min(step, pw);
-        g.drawImage(off, -w, 0);
-        const col = g.createImageData(w, ph), px = col.data;
-        for (let y = 0; y < ph; y++) {
-          const f = F[y]; let lo = f / h24, hi = f * h24; if (hi - lo < 2 * df) { lo = Math.max(0, f - df); hi = f + df; }
-          let v = (dbOf(avgC(C, p, lo, hi)) + 3 * Math.log2(f / 1000) + 100) / 88; v = v < 0 ? 0 : v > 1 ? 1 : v;
-          const ci = (v * 255) | 0;
-          for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; px[o] = CMAP[ci * 3]; px[o + 1] = CMAP[ci * 3 + 1]; px[o + 2] = CMAP[ci * 3 + 2]; px[o + 3] = 255; }
+      const win = q('sgwin'), V = c => q(c).value, C1 = c => q(c).checked;
+      let img = document.createElement('canvas'), vals = null, head = -1, filled = 0, acc = 0, key = '', F = null, BL = null, BH = null, TL = null, LUT = null, lutKey = '';
+      const scaleOf = () => {
+        const fmax = Math.min(+V('sgfmax'), fs * 0.4999), fmin = Math.min(+V('sgfmin'), fmax / 2), sc = V('sgscale');
+        const w = sc === 'lin' ? f => f : sc === 'mel' ? f => Math.log(1 + f / 700) : f => Math.log(f);
+        const iw = sc === 'lin' ? u => u : sc === 'mel' ? u => 700 * (Math.exp(u) - 1) : u => Math.exp(u);
+        const a = w(fmin), b = w(fmax);
+        return { fmin, fmax, at: t => iw(a + (b - a) * t), pos: f => (w(f) - a) / (b - a) };
+      };
+      const vert = () => V('sgdir') === 'v';
+      const geo = (W, H) => {
+        const bar = C1('sgbar') ? 26 : 0, tg = C1('sgtgrid') ? 14 : 0;
+        if (!vert()) return { x0: 40, y0: 8, pw: Math.max(10, Math.round(W - 46 - bar)), ph: Math.max(10, Math.round(H - 16 - tg)) };
+        return { x0: tg ? 40 : 8, y0: 8, pw: Math.max(10, Math.round(W - (tg ? 46 : 14) - bar)), ph: Math.max(10, Math.round(H - 26)) };
+      };
+      // colour lookup with floor, ceiling and contrast baked in: index = dB * 4 + 640
+      const buildLUT = () => {
+        const k = [V('sgcmap'), V('sgfloor'), V('sgceil'), V('sggam')].join('|'); if (k === lutKey) return false; lutKey = k;
+        const map = SGMAPS[V('sgcmap')] || CMAP, lo = +V('sgfloor'), hi = +V('sgceil'), gm = +V('sggam');
+        LUT = new Uint32Array(1024);
+        for (let i = 0; i < 1024; i++) {
+          let v = ((i - 640) / 4 - lo) / (hi - lo); v = v < 0 ? 0 : v > 1 ? 1 : Math.pow(v, gm); const c = (v * 255) | 0;
+          LUT[i] = (255 << 24) | (map[c * 3 + 2] << 16) | (map[c * 3 + 1] << 8) | map[c * 3];
         }
-        g.putImageData(col, pw - w, 0);
+        return true;
+      };
+      const lutIdx = db => { let i = Math.round(db * 4 + 640); return i < 0 ? 0 : i > 1023 ? 1023 : i; };
+      const dims = () => { const W = dyn._w, H = dyn._h, g = geo(W, H); return vert() ? { T: g.ph, Fn: g.pw, g } : { T: g.pw, Fn: g.ph, g }; };
+      P.reset = () => { vals = null; head = -1; filled = 0; key = ''; };
+      // full repaint of the stored history (colour or amplitude settings changed)
+      const repaint = () => {
+        if (!vals) return;
+        const { T, Fn } = dims(), v = vert(), W = img.width, H = img.height, id = img.getContext('2d').createImageData(W, H), px = new Uint32Array(id.data.buffer);
+        for (let age = 0; age < T; age++) {
+          const t = (head - age + T) % T, base = t * Fn, isOld = age >= filled;
+          for (let k = 0; k < Fn; k++) {
+            const c = isOld ? LUT[0] : LUT[lutIdx(vals[base + k] + TL[k])];
+            if (v) px[age * W + k] = c; else px[(Fn - 1 - k) * W + (W - 1 - age)] = c;
+          }
+        }
+        img.getContext('2d').putImageData(id, 0, 0);
+      };
+      const setup = () => {
+        const { T, Fn } = dims(), S = scaleOf(), k = [T, Fn, N, fs, V('sgscale'), V('sgfmin'), V('sgfmax'), V('sgres'), V('sgdir'), V('sgtilt')].join('|');
+        if (k === key) return; key = k;
+        F = new Float64Array(Fn); BL = new Float64Array(Fn); BH = new Float64Array(Fn); TL = new Float64Array(Fn);
+        const r = Math.pow(2, +V('sgres') / 2), tilt = +V('sgtilt');
+        for (let i = 0; i < Fn; i++) {
+          const f = S.at((i + 0.5) / Fn); let lo = Math.min(S.at(i / Fn), f / r), hi = Math.max(S.at((i + 1) / Fn), f * r);
+          if (hi - lo < 2 * df) { lo = Math.max(0, f - df); hi = f + df; }
+          F[i] = f; BL[i] = lo; BH[i] = hi; TL[i] = tilt * Math.log2(f / 1000);
+        }
+        vals = new Float32Array(T * Fn).fill(-300); head = -1; filled = 0;
+        img = document.createElement('canvas'); img.width = vert() ? Fn : T; img.height = vert() ? T : Fn;
+        const g = img.getContext('2d'); g.fillStyle = 'rgb(' + LUT[0] % 256 + ',' + (LUT[0] >> 8 & 255) + ',' + (LUT[0] >> 16 & 255) + ')'; g.fillRect(0, 0, img.width, img.height);
+        P.ov = true;
+      };
+      P.onCfg = k => {
+        if (k === 'sgfrz') return;
+        if (buildLUT()) repaint();
+        if (k === 'sgbar' || k === 'sgtgrid' || k === 'sgdir') P.reset();
+        P.ov = true; setTimeout(placeAll, 0);
+      };
+      q('sggam').addEventListener('input', () => { item.cfg.sggam = V('sggam'); if (buildLUT()) repaint(); P.ov = true; dirty = true; });
+      P.analyze = (end, dt) => {
+        if (!dyn._w || C1('sgfrz')) return;
+        buildLUT(); setup();
+        const { T, Fn } = dims();
+        acc += dt * T / +V('sgspan'); let step = Math.floor(acc); if (step < 1) return; acc -= step; step = Math.min(step, T);
+        const a = computeAna(getAna(P.src()), end), ch = V('sgch');
+        const C = { m: a.cM, s: a.cS, l: a.cL, r: a.cR }[ch], p = { m: a.pM, s: a.pS, l: a.pL, r: a.pR }[ch];
+        const col = new Float32Array(Fn); for (let k = 0; k < Fn; k++) col[k] = dbOf(avgC(C, p, BL[k], BH[k]));
+        const g = img.getContext('2d'), v = vert(), W = img.width, H = img.height;
+        const id = v ? g.createImageData(W, step) : g.createImageData(step, H), px = new Uint32Array(id.data.buffer);
+        for (let k = 0; k < Fn; k++) { const c = LUT[lutIdx(col[k] + TL[k])]; for (let s = 0; s < step; s++) { if (v) px[s * W + k] = c; else px[(Fn - 1 - k) * step + s] = c; } }
+        for (let s = 0; s < step; s++) { head = (head + 1) % T; vals.set(col, head * Fn); }
+        filled = Math.min(T, filled + step);
+        if (v) { g.drawImage(img, 0, step); g.putImageData(id, 0, 0); } else { g.drawImage(img, -step, 0); g.putImageData(id, W - step, 0); }
       };
       P.render = () => {
         fit(dyn, 1); const W = dyn._w, H = dyn._h, { x0, y0, pw, ph } = geo(W, H);
-        if (off.width !== pw || off.height !== ph) {
-          const n = document.createElement('canvas'); n.width = pw; n.height = ph; const ng = n.getContext('2d'); ng.fillStyle = COL.bg; ng.fillRect(0, 0, pw, ph);
-          if (off.width > 1) ng.drawImage(off, 0, 0, off.width, off.height, pw - off.width, 0, off.width, ph);
-          off = n;
-        }
-        const g = ctx2(dyn, 1); g.fillStyle = COL.bg; g.fillRect(0, 0, W, H); g.drawImage(off, x0, y0);
+        buildLUT(); setup();
+        const g = ctx2(dyn, 1); g.fillStyle = COL.bg; g.fillRect(0, 0, W, H); g.drawImage(img, x0, y0);
         const d = dpr();
-        if (fit(ovc, d) || P.ov) { P.ov = false; const o = ctx2(ovc, d); o.clearRect(0, 0, W, H); for (const f in NLAB) label(o, NLAB[f], x0 - 6, y0 + ph * (1 - tOf(+f)), 'right'); }
+        if (fit(ovc, d) || P.ov) {
+          P.ov = false; const o = ctx2(ovc, d), S = scaleOf(), v = vert(); o.clearRect(0, 0, W, H);
+          const ticks = NTICK.concat([15000, 24000]).filter(f => f >= S.fmin && f <= S.fmax);
+          const fp = f => v ? x0 + pw * S.pos(f) : y0 + ph * (1 - S.pos(f));
+          if (C1('sgfgrid')) { o.lineWidth = 1 / d; for (const f of ticks) { o.strokeStyle = NLAB[f] ? 'rgba(200,215,235,.22)' : 'rgba(200,215,235,.08)'; const p = fp(f); o.beginPath(); if (v) { o.moveTo(p, y0); o.lineTo(p, y0 + ph); } else { o.moveTo(x0, p); o.lineTo(x0 + pw, p); } o.stroke(); } }
+          if (C1('sgflab')) {
+            let last = -1e9; const lab = Object.keys(NLAB).map(Number).filter(f => f >= S.fmin && f <= S.fmax);
+            if (!lab.includes(S.fmin)) lab.unshift(S.fmin);
+            for (const f of lab) { const p = fp(f); if (Math.abs(p - last) < (v ? 30 : 14)) continue; last = p; const t = f >= 1000 ? (f / 1000) + 'k' : String(Math.round(f)); if (v) label(o, t, p, y0 + ph + 10, 'center'); else label(o, t, x0 - 6, p, 'right'); }
+          }
+          if (C1('sgtgrid')) {
+            const span = +V('sgspan'), stp = span <= 5 ? 1 : span <= 10 ? 2 : span <= 30 ? 5 : 10; o.lineWidth = 1 / d; o.strokeStyle = 'rgba(200,215,235,.14)';
+            for (let s = stp; s < span; s += stp) {
+              const u = s / span;
+              if (v) { const y = y0 + ph * u; o.beginPath(); o.moveTo(x0, y); o.lineTo(x0 + pw, y); o.stroke(); label(o, '−' + s + ' s', x0 - 6, y, 'right'); }
+              else { const x = x0 + pw * (1 - u); o.beginPath(); o.moveTo(x, y0); o.lineTo(x, y0 + ph); o.stroke(); label(o, '−' + s + ' s', x, y0 + ph + 8, 'center'); }
+            }
+          }
+          if (C1('sgbar')) {
+            const bx = W - 22, bh = v ? ph : ph, gr = o.createLinearGradient(0, y0 + bh, 0, y0);
+            for (let i = 0; i <= 16; i++) { const db = +V('sgfloor') + (+V('sgceil') - +V('sgfloor')) * i / 16, c = LUT[lutIdx(db)]; gr.addColorStop(i / 16, `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`); }
+            o.fillStyle = gr; o.fillRect(bx, y0, 8, bh);
+            o.save(); o.font = FONT; o.translate(bx + 15, y0); o.textAlign = 'right'; o.textBaseline = 'middle'; o.restore();
+            label(o, V('sgceil'), bx + 4, y0 - 1 < 8 ? y0 + 6 : y0, 'center'); label(o, V('sgfloor'), bx + 4, y0 + bh - 6, 'center');
+          }
+        }
       };
+      // floating settings window, outside the panel so nothing moves
+      el._win = win; document.body.append(win);
+      const btn = q('sgset'), setOpen = on => { win.hidden = !on; btn.setAttribute('aria-pressed', on); P.place(); };
+      P.place = () => { if (win.hidden) return; if (el.offsetParent === null) { setOpen(false); return; } q('sgwt').textContent = (el.dataset.name || 'Spectrogram') + ' settings'; placeFloat(win, el, 'side'); };
+      btn.addEventListener('click', () => setOpen(win.hidden));
+      q('sgx').addEventListener('click', () => setOpen(false));
+      P.destroy = () => { win.remove(); el.remove(); };
+      new ResizeObserver(() => P.place()).observe(el);
     }
 
     if (item.type === 'bc') {
@@ -771,15 +867,25 @@ registerProcessor('cap',Cap);`;
   /* ================= Floating windows (panorama settings, layout): fixed, never move the analysers ================= */
   function placeFloat(win, anchor, side) {
     if (win.hidden) return;
-    const r = anchor.getBoundingClientRect(), w = win.offsetWidth, h = win.offsetHeight, vw = innerWidth, vh = innerHeight;
+    const r = anchor.getBoundingClientRect(), w = win.offsetWidth, h = win.offsetHeight, vw = innerWidth, vh = innerHeight, M = 8;
+    const clampX = x => Math.min(vw - w - M, Math.max(M, x)), clampY = y => Math.min(vh - h - M, Math.max(M, y));
     let x, y;
-    if (side === 'below') { x = Math.min(vw - w - 8, Math.max(8, r.right - w)); y = Math.min(vh - h - 8, r.bottom + 8); }
-    else { x = r.right + 10; if (x + w > vw - 8) x = r.left - w - 10; if (x < 8) x = Math.max(8, vw - w - 8); y = Math.max(8, Math.min(r.top, vh - h - 8)); }
-    win.style.left = x + 'px'; win.style.top = Math.max(8, y) + 'px';
+    if (side === 'below') { x = clampX(r.right - w); y = clampY(r.bottom + 8); }
+    else {
+      // right, left, below, above: first spot that leaves the analyser fully visible, else the one hiding the least of it
+      const top = clampY(r.top), cands = [[r.right + 10, top], [r.left - w - 10, top], [clampX(r.left), r.bottom + 10], [clampX(r.left), r.top - h - 10]];
+      let best = null, bestA = Infinity;
+      for (const [cx, cy] of cands) {
+        const X = clampX(cx), Y = clampY(cy), ox = Math.max(0, Math.min(X + w, r.right) - Math.max(X, r.left)), oy = Math.max(0, Math.min(Y + h, r.bottom) - Math.max(Y, r.top)), a = ox * oy;
+        if (a < bestA) { bestA = a; best = [X, Y]; } if (a === 0) break;
+      }
+      [x, y] = best;
+    }
+    win.style.left = x + 'px'; win.style.top = Math.max(M, y) + 'px';
   }
   const nsetp = $('nsetp'), layWin = $('layWin'), SEC_NEB = document.querySelector('section.neb');
   document.body.append(nsetp, layWin);
-  const placeAll = () => { placeFloat(nsetp, SEC_NEB, 'side'); placeFloat(layWin, $('layBtn'), 'below'); };
+  function placeAll() { placeFloat(nsetp, SEC_NEB, 'side'); placeFloat(layWin, $('layBtn'), 'below'); for (const p of panels.values()) p.place && p.place(); }
   $('nset').addEventListener('click', () => { nsetp.hidden = !nsetp.hidden; $('nset').setAttribute('aria-pressed', !nsetp.hidden); placeAll(); });
   $('nsetx').addEventListener('click', () => { nsetp.hidden = true; $('nset').setAttribute('aria-pressed', false); });
   addEventListener('scroll', placeAll, { passive: true }); addEventListener('resize', placeAll);
@@ -796,6 +902,7 @@ registerProcessor('cap',Cap);`;
   $('fmin').addEventListener('change', setRange); $('fmax').addEventListener('change', setRange);
   $('focus').addEventListener('change', () => { nebClear = true; });
   const duo = () => { $('duo').hidden = $('ncm').value !== 'duo'; }; $('ncm').addEventListener('change', duo);
+  $('lReset').addEventListener('click', () => { loud.resetIntegrated(); lastLoudTxt = 0; ov.lh = true; dirty = true; });
   $('reset').addEventListener('click', () => { loud.reset(); for (const p of panels.values()) p.resetPeaks && p.resetPeaks(); nebClear = true; lastLoudTxt = 0; dirty = true; });
   const NKEYS = ['nsens', 'ngam', 'ndr', 'ncm', 'dtA', 'dtB', 'focus', 'fmin', 'fmax', 'fading', 'blurk', 'passes', 'psize', 'pscale', 'autos', 'autor', 'lblend', 'logb', 'wgrid', 'fgrid', 'flab', 'sfm', 'agc', 'fftn', 'fpsT', 'target'];
   {
@@ -932,7 +1039,7 @@ registerProcessor('cap',Cap);`;
   $('layChips').addEventListener('click', e => {
     const id = e.target.dataset && e.target.dataset.del; if (!id) return;
     e.preventDefault();
-    LAY = LAY.filter(o => o.id !== id); const P = panels.get(id); if (P) { P.el.remove(); panels.delete(id); delete SEC[id]; }
+    LAY = LAY.filter(o => o.id !== id); const P = panels.get(id); if (P) { P.destroy ? P.destroy() : P.el.remove(); panels.delete(id); delete SEC[id]; }
     settle(); apply(); saveLayout(); chips();
   });
   layWin.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
@@ -945,7 +1052,7 @@ registerProcessor('cap',Cap);`;
   $('layBtn').addEventListener('click', () => editMode(!document.body.classList.contains('edit')));
   $('layDone').addEventListener('click', () => editMode(false));
   $('layReset').addEventListener('click', () => {
-    for (const [id, P] of panels) { P.el.remove(); delete SEC[id]; } panels.clear();
+    for (const [id, P] of panels) { P.destroy ? P.destroy() : P.el.remove(); delete SEC[id]; } panels.clear();
     LAY = clone(DEF); buildPanels(); settle(); apply(); saveLayout(); chips();
   });
   window.addEventListener('resize', apply);
