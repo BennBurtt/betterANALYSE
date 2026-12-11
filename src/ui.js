@@ -1611,7 +1611,19 @@ registerProcessor('cap',Cap);`;
   // Save and Delete only for your own presets (Default and built-in ones stay as they are: use Save as)
   function lpBtns() { const v = selName(); $('lpDel').disabled = $('lpUpd').disabled = !v || v.startsWith('f:'); }
   const lpMsg = t => { $('lpMsg').textContent = t; $('lpMsg').hidden = !t; placeAll(); };
-  $('lpFit').addEventListener('click', () => { PAGE = contentRows(); savePage(); apply(); });
+  // Fit: stretch the panels across the full width (edges scaled together, so panels that touch keep touching),
+  // move them up to the top, then make the page exactly as tall as the panels
+  function fitPage() {
+    const on = LAY.filter(o => o.on); if (!on.length) return;
+    const x0 = Math.min(...on.map(o => o.x)), x1 = Math.max(...on.map(o => o.x + o.w)), y0 = Math.min(...on.map(o => o.y));
+    if (x1 > x0 && (x0 > 0 || x1 < COLS)) {
+      const sx = v => Math.round((v - x0) * COLS / (x1 - x0));
+      for (const o of on) { const a = sx(o.x), b = sx(o.x + o.w); o.x = a; o.w = Math.max(1, b - a); }
+    }
+    if (y0 > 0) for (const o of on) o.y -= y0;
+    settle(); PAGE = contentRows(); savePage(); apply(); saveLayout();
+  }
+  $('lpFit').addEventListener('click', fitPage);
   $('lpSel').addEventListener('change', () => { if ($('lpSel').value === '__mod') return; loadPreset($('lpSel').value); lpMsg(''); });
   $('lpUpd').addEventListener('click', () => {
     const name = selName(); if (!name || name.startsWith('f:')) return;
