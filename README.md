@@ -1,6 +1,6 @@
 # ibetterANALYSE
 
-Real-time multichannel audio analyser for macOS, by Benjamin Martin ([benjaminmartin.fr](https://benjaminmartin.fr)). Version V01.1.
+Real-time multichannel audio analyser for macOS, by Benjamin Martin ([benjaminmartin.fr](https://benjaminmartin.fr)). Version V01.1.1.
 
 Panorama by frequency, spectrum (L/R and M/S), spectrogram, sound field (2D, 3D, layers) with correlation and balance, and ITU-R BS.1770-4 / EBU R128 loudness with true peak and delivery targets (EBU, ATSC, Netflix, Disney+, Prime Video, music). Formats from 2.0 to 9.1.6, free panel layout and presets.
 
