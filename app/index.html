@@ -116,7 +116,7 @@ label.chk.off{opacity:.4;pointer-events:none}
   <div class="fwrow lpre"><input id="lpName" type="text" placeholder="Preset name" maxlength="40"><button id="lpSave" class="btn sm" type="button">Save as</button></div>
   <p id="lpMsg" class="mhelp" hidden></p>
   <div id="layChips" class="chips"></div>
-  <div class="fwrow"><button id="lpFit" class="btn sm" type="button" title="Stretch the panels to the full width and make the page exactly as tall as the panels, so everything fills the window">Fit page to window</button></div>
+  <div class="fwrow"><button id="lpFit" class="btn sm" type="button" title="Each panel grows into the empty space around it and stops at the window edges, so the layout fills the window">Fit page to window</button></div>
   <div class="fwrow"><span class="lt">Add</span><button class="btn sm" type="button" data-add="spec">Spectrum</button><button class="btn sm" type="button" data-add="sg">Spectrogram</button></div>
 </div>
 <div class="info">
@@ -2185,17 +2185,31 @@ registerProcessor('cap',Cap);`;
   // Save and Delete only for your own presets (Default and built-in ones stay as they are: use Save as)
   function lpBtns() { const v = selName(); $('lpDel').disabled = $('lpUpd').disabled = !v || v.startsWith('f:'); }
   const lpMsg = t => { $('lpMsg').textContent = t; $('lpMsg').hidden = !t; placeAll(); };
-  // Fit: stretch the panels across the full width (edges scaled together, so panels that touch keep touching),
-  // move them up to the top, then make the page exactly as tall as the panels
+  // Fit, panel by panel: each panel grows into the empty space around it (up to its neighbours or the page edges),
+  // and a panel that runs past the bottom of the page is shortened to end at it, so one panel never squeezes the others
   function fitPage() {
     const on = LAY.filter(o => o.on); if (!on.length) return;
-    const x0 = Math.min(...on.map(o => o.x)), x1 = Math.max(...on.map(o => o.x + o.w)), y0 = Math.min(...on.map(o => o.y));
-    if (x1 > x0 && (x0 > 0 || x1 < COLS)) {
-      const sx = v => Math.round((v - x0) * COLS / (x1 - x0));
-      for (const o of on) { const a = sx(o.x), b = sx(o.x + o.w); o.x = a; o.w = Math.max(1, b - a); }
+    const vO = (a, b) => a.y < b.y + b.h && b.y < a.y + a.h, hO = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w;
+    for (const it of on) {
+      const [, mh] = MIN[it.type] || [1, 1];
+      if (it.y + it.h > PAGE && PAGE - it.y >= mh) it.h = PAGE - it.y;
     }
-    if (y0 > 0) for (const o of on) o.y -= y0;
-    settle(); PAGE = contentRows(); savePage(); apply(); saveLayout();
+    const grow = () => {
+      for (const it of on) {
+        const others = on.filter(o => o !== it);
+        // up and left first, then right and down, each time up to the nearest panel in the way
+        const top = Math.max(0, ...others.filter(o => hO(o, it) && o.y + o.h <= it.y).map(o => o.y + o.h));
+        it.h += it.y - top; it.y = top;
+        const left = Math.max(0, ...others.filter(o => vO(o, it) && o.x + o.w <= it.x).map(o => o.x + o.w));
+        it.w += it.x - left; it.x = left;
+        const right = Math.min(COLS, ...others.filter(o => vO(o, it) && o.x >= it.x + it.w).map(o => o.x));
+        it.w = Math.max(it.w, right - it.x);
+        const bot = Math.min(Math.max(PAGE, it.y + it.h), ...others.filter(o => hO(o, it) && o.y >= it.y + it.h).map(o => o.y));
+        it.h = Math.max(it.h, bot - it.y);
+      }
+    };
+    grow(); grow();
+    settle(); apply(); saveLayout();
   }
   $('lpFit').addEventListener('click', fitPage);
   $('lpSel').addEventListener('change', () => { if ($('lpSel').value === '__mod') return; loadPreset($('lpSel').value); lpMsg(''); });
